@@ -32,7 +32,7 @@ if ($OldNotes -gt 0) {
   Write-Output "Retired $n notes to $dest"; exit 0
 }
 
-$src = if ([IO.Path]::IsPathRooted($Path)) { [IO.Path]::GetFullPath($Path) } else { Join-Path $Project $Path }
+$src = if ([IO.Path]::IsPathRooted($Path)) { [IO.Path]::GetFullPath($Path) } else { [IO.Path]::GetFullPath((Join-Path $Project $Path)) }
 if (-not (Test-Path -LiteralPath $src)) { Write-Output "Not found: $Path"; exit 1 }
 if (-not $src.StartsWith($Project.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { Write-Output "Not in this project: $Path"; exit 1 }
 $Path = $src.Substring($Project.TrimEnd('\').Length + 1)

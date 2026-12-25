@@ -2,13 +2,17 @@
 # chats in every other folder run at full speed: each add-on step costs about a second.
 #   turn_on_v1.ps1 -Project "<folder>"          on for this project (safe to repeat; also after moving to another computer)
 #   turn_on_v1.ps1 -Project "<folder>" -Off     off for this project. The Bot Board folder and everything in it stay.
+#   turn_on_v1.ps1 -Project "<folder>" -Off -Pages   also moves our AGENTS.md and CLAUDE.md out of the project folder, into
+#                                               BotBoard\off\ (they tell every AI to use the Bot Board). On again puts them back.
 #   turn_on_v1.ps1 -List                        the projects it is on for
 # It changes one file, <project>\.claude\settings.local.json (the project's own, this computer only), keeps everything
 # else in it, and keeps a copy of how it was. PowerShell 5.1; ASCII-only.
-param([string]$Project, [switch]$Off, [switch]$List)
+param([string]$Project, [switch]$Off, [switch]$Pages, [switch]$List)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'nv_common.ps1')
 $utf8 = New-Object Text.UTF8Encoding $false
+try { [Console]::OutputEncoding = $utf8 } catch {}   # folder names with accents came out broken (review 12-24)
+$ours = [ordered]@{ 'AGENTS.md' = "# BotBoard: this project's Bot Board"; 'CLAUDE.md' = '# BotBoard (by NerdsView)' }   # how our pages start
 $nvHome = Get-NvHome
 $listFile = Join-Path $nvHome 'projects.txt'
 function Read-List { if (Test-Path -LiteralPath $listFile) { return @([IO.File]::ReadAllLines($listFile, [Text.Encoding]::UTF8) | Where-Object { $_.Trim() }) } else { return @() } }
@@ -39,7 +43,7 @@ try {
     $before = [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8)
     if ($before.Trim()) { try { $s = $before | ConvertFrom-Json } catch { throw "this project's settings file can't be read, so nothing was changed: $file" } }
     if (-not ($s -is [Management.Automation.PSCustomObject])) { throw "this project's settings file isn't what I expect, so nothing was changed: $file" }
-  } elseif ($Off) { "BotBoard was not on for $Project."; exit 0 }
+  } elseif ($Off -and -not $Pages) { "BotBoard was not on for $Project."; exit 0 }
 
   if (-not $s.enabledPlugins) { Set-Prop $s 'enabledPlugins' (New-Object PSObject) }
   Set-Prop $s.enabledPlugins $id (-not $Off)
@@ -60,6 +64,22 @@ try {
   $l = @(Read-List | Where-Object { $_ -ine $Project }); if (-not $Off) { $l += $Project }
   [IO.File]::WriteAllText($listFile, $(if ($l.Count) { ($l -join "`r`n") + "`r`n" } else { '' }), $utf8)
 
+  # The two pages in the project folder that send every AI to the Bot Board.
+  $offDir = Join-Path $Project 'BotBoard\off'; $still = @(); $mixed = @()
+  foreach ($pn in $ours.Keys) {
+    $pf = Join-Path $Project $pn; $pk = Join-Path $offDir $pn
+    if (-not $Off) { if ((Test-Path -LiteralPath $pk) -and -not (Test-Path -LiteralPath $pf)) { Move-Item -LiteralPath $pk -Destination $pf; "Put back $pn." }; continue }
+    if (-not (Test-Path -LiteralPath $pf)) { continue }
+    $pt = [IO.File]::ReadAllText($pf, [Text.Encoding]::UTF8)
+    if (-not $pt.Contains($ours[$pn])) { continue }
+    if (-not $pt.TrimStart().StartsWith($ours[$pn])) { $mixed += $pn; continue }   # the owner's own page with ours added
+    if (-not $Pages) { $still += $pn; continue }
+    New-Item -ItemType Directory -Force -Path $offDir | Out-Null
+    if (Test-Path -LiteralPath $pk) { Move-Item -LiteralPath $pk -Destination ("$pk.{0}" -f (Get-Date -Format 'yyyyMMddHHmmss')) }
+    Move-Item -LiteralPath $pf -Destination $pk; "Moved $pn to BotBoard\off."
+  }
+  if ($still) { "STILL THERE: $($still -join ' and ') in the project folder. They tell every AI to use the Bot Board. Offer to take them out; with a yes, run this again with -Off -Pages." }
+  if ($mixed) { "STILL THERE: a BotBoard part in the owner's own $($mixed -join ' and '). Offer to take out only that part (from '# BotBoard' on), by hand." }
   if ($Off) { "BotBoard is off for $Project, from the next chat there. Its Bot Board folder and files are still there." }
   else {
     "BotBoard is on for $Project, from the next chat opened in that folder."

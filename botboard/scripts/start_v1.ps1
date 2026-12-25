@@ -19,6 +19,11 @@ try {
     # Claude cuts an add-on's start note over 10,000 characters down to its first 2 KB (audit 12-21: a chat lost its
     # rules and the owner's preferences that way). So the note is built from parts, most important first, and the long
     # ones are shortened, with a pointer to the rest, to stay under 9,000 bytes.
+    # Saved chats and file copies can hold anything a chat has read, passwords too: Git leaves them out (review 12-24).
+    try {
+      $gi = Join-Path $cwd 'BotBoard\.gitignore'
+      if (-not (Test-Path -LiteralPath $gi)) { [IO.File]::WriteAllText($gi, "# Made by BotBoard. Saved chats and copies can hold private things, so Git leaves them out.`nsaved_chats/`ncopies/`nreviews/`nguard_log.txt`nINDEX.md`n", (New-Object Text.UTF8Encoding $false)) }
+    } catch {}
     $limit = 9000
     $parts = New-Object System.Collections.Generic.List[object]
     function Add-Part([int]$order, [string]$body, [string]$more = '', [int]$cap = 0) { if ($body) { $parts.Add([pscustomobject]@{ O = $order; T = $body.Trim(); More = $more; Cap = $cap }) } }

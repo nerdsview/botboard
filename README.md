@@ -27,13 +27,19 @@ plain words what BotBoard would do on my computer.`
 ## What it puts on your computer
 
 - The add-on, in `Documents\BotBoard\addon`. It is on only in projects you set up.
-- A `BotBoard` folder in each project you set up: plain text pages you can open and read, and your saved chats.
+- A `BotBoard` folder in each project you set up: plain text pages you can open and read, your saved chats (Claude's, and
+  Codex's from the same folder), and copies of files from before they were changed.
+- Three small files in each project you set up: `AGENTS.md` and `CLAUDE.md`, which tell every AI to use the Bot Board, and
+  `.claude\settings.local.json`, which switches the add-on on there.
+- `About you.md`, in `Documents\BotBoard`: how you like to work. It asks before writing it.
 - Weekly copies of those projects, in `Documents\BotBoard backups`. If your Documents folder is in OneDrive, these sync there too.
 
 It works through small PowerShell scripts that run when a chat starts, when you send a message, before Claude changes a
 file or runs a command, and when a chat ends. They're all here to read, in [`botboard/scripts`](botboard/scripts).
 
-**Privacy:** BotBoard itself sends nothing anywhere. Your chats still go to Claude to be answered, the same as without it.
+**Privacy:** BotBoard itself sends nothing anywhere. Your chats still go to Claude to be answered, the same as without it. A saved
+chat keeps everything that chat read, passwords too, so take care when you share or sync a project folder. If you use Git, BotBoard
+leaves the saved chats out.
 
 **Its limits:** the safety check knows the common ways to delete or send, not every possible one, and it doesn't watch
 clicks or typing in a web browser.
@@ -46,7 +52,7 @@ clicks or typing in a web browser.
 - **"Make that a rule from now on."**
 - **"Put it back."** It undoes a change it made to a file.
 
-More in [START_HERE.md](START_HERE.md).
+More in [START_HERE.md](START_HERE.md). Stuck? Write to us at [nerdsview.com/contact](https://nerdsview.com/contact/).
 
 ## Update, turn off, remove
 

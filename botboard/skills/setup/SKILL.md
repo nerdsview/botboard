@@ -107,7 +107,7 @@ inside OneDrive); never guess `C:\Users\<name>\Documents`.
 |---|---|---|
 | 1 | You can write and read back `BotBoard\setup_check.txt` (leave it; never delete) | Ask them to allow folder access again |
 | 2 | Which computer (Windows or Mac) | Nothing; just note it |
-| 3 | Is the folder synced (OneDrive, iCloud, Dropbox in its path)? | Suggest "Always keep on this device" for the folder; don't change it yourself |
+| 3 | Is the folder synced (OneDrive, iCloud, Dropbox in its path)? | Say it in one line: "Your chats are saved in this folder, so they sync to <service> too." Suggest "Always keep on this device"; don't change it yourself |
 | 4 | Does the folder or this AI hold instructions or memories that disagree with the base (e.g. a `CLAUDE.md`)? | Show the clash; the base wins unless they say otherwise |
 | 5 | **Backup:** run the backup script with `-Project "<folder>" -Force`, then read `BotBoard\backup_status.json` | Say what failed; offer another place. If `big` is filled in, say it in one line and offer another drive or fewer backups |
 | 6 | **A new chat finds the base:** run `powershell -NoProfile -ExecutionPolicy Bypass -File "<start step>" -Project "<folder>"` (exactly this; piping input to it can hang); it must say "BotBoard: loaded" | Say so; setup isn't finished |
@@ -132,6 +132,8 @@ tell them so in the summary.
 > **I always ask before I:** delete, send, share, spend, sign up, leave this folder, change your originals, or
 > change a decision. A safety check backs this up for file changes, commands and connected apps; in a web browser it's my
 > written rules only.
+> **Private:** saved chats hold what the chats read, passwords too if a chat opened a file with one. They stay in this folder
+> and its backups, and Git leaves them out. Share the folder with care.
 > **Checked:** I can read and write here. The backup opens. The start page loads.
 > **Not confirmed yet:** <anything marked unconfirmed, or "nothing">.
 >

@@ -4,23 +4,27 @@
 dropped, lessons, notes between chats and every chat itself, and asks before risky steps.
 
 **What the safety check covers:** file changes and commands on this computer, and sending through connected apps. It knows
-the common ways to delete or send, not every possible one. It does **not** watch clicks or typing in a web browser; there,
+the common ways to delete or send, not every possible one. It keeps a copy of files before Claude changes them; for a change to
+more than 200 files at once, it asks first instead. It does **not** watch clicks or typing in a web browser; there,
 the AI follows the same written rules only.
 
 **You need:** the Claude desktop app (Windows for now) and a paid Claude plan. This is an early version: start with a project
 you have a copy of, on your own computer rather than a work or school one.
 
-**Stuck, or something looks wrong?** Reply to your welcome email and say what you see. A screenshot helps.
+**Stuck, or something looks wrong?** Write to us at https://nerdsview.com/contact/ (or reply to your
+welcome email, if you got one) and say what you see. A screenshot helps.
 
 ## Install (about 2 minutes)
 
-1. **Download** the BotBoard zip (the link in your welcome email opens the download page). Leave it in your Downloads folder; no need to open it.
-2. Open the **Claude desktop app**, go to the **Code** tab, and start a chat (any folder).
-3. **Paste this and press Enter:**
+1. Open the **Claude desktop app**, go to the **Code** tab, and start a chat (any folder).
+2. **Copy this line, paste it into the chat and press Enter:**
 
-   > Install BotBoard: unzip the BotBoard_addon zip in my Downloads folder to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it.
+   > Install BotBoard: download https://github.com/nerdsview/botboard/releases/latest/download/BotBoard_addon.zip to my Downloads folder, unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it.
 
-   Click **Allow** when Claude asks. When it says it's done, start a new chat.
+3. Click **Allow** when Claude asks. When it says it's done, start a new chat.
+
+Already downloaded the zip yourself? Leave it in your Downloads folder and say: "Install BotBoard from the zip in my Downloads folder:
+unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it."
 
 ## First use
 
@@ -53,8 +57,9 @@ the safety check and chat saving are off.
 
 ## Update or remove
 
-- **Update:** download the new zip and paste the same install line again.
-- **Turn it off for one project:** say "Turn off BotBoard here."
+- **Update:** paste the same install line again.
+- **Turn it off for one project:** say "Turn off BotBoard here." It also offers to take out the two pages it added to
+  the project folder (`AGENTS.md` and `CLAUDE.md`), which tell every AI to use the Bot Board.
 - **Remove:** in a Code chat, say "Remove the BotBoard add-on." Your Bot Board folders, saved chats and backups stay.
 
 ## Privacy
@@ -62,8 +67,13 @@ the safety check and chat saving are off.
 BotBoard keeps its files on this computer: in your project folder, in `Documents\BotBoard` (how you like to work) and in
 `Documents\BotBoard backups` (weekly copies, which include your saved chats; the newest 8 are kept, and one is skipped, with a message, if the drive is nearly
 full).
-If your Documents folder is in OneDrive, those copies sync to OneDrive too. BotBoard
-itself sends nothing anywhere. Your chats still go to Claude (or Codex) to be answered, the same as without BotBoard:
+If your Documents folder is in OneDrive, those copies sync to OneDrive too.
+
+**Saved chats can hold private things.** A saved chat keeps everything the chat read, so if Claude opened a file with a password in
+it, the password is in the saved chat. They're in your project's `BotBoard\saved_chats` folder: if the project folder syncs or you
+share it, they go along. If you use Git, BotBoard leaves them out. Codex chats from the same folder are saved too.
+
+BotBoard itself sends nothing anywhere. Your chats still go to Claude (or Codex) to be answered, the same as without BotBoard:
 what a chat reads from your project, the AI company receives.
 
 ## Licence

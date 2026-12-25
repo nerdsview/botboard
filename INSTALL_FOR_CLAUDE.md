@@ -9,7 +9,10 @@ each step. So never install or enable `nerdsview` yourself.
 
 ## Installing or updating
 
-1. **Unzip** (if you are reading this inside `addon`, that's done: go to the tidy step below). You were pointed at a zip whose name starts with
+1. **Unzip.** Already unzipped, and you are reading this inside `addon`? First check that `addon` is in the right place:
+   `[Environment]::GetFolderPath('MyDocuments')` in PowerShell gives the person's Documents folder, which is often inside
+   OneDrive, not `C:\Users\<name>\Documents`. If `addon` is anywhere else, copy it to `<Documents>\BotBoard\addon` and use that
+   one from here on. Then go to the tidy step below. Otherwise: you were pointed at a zip whose name starts with
    `BotBoard_addon` (if more than one, use the newest), or at a web address for it: then download it to the person's
    Downloads folder first, only from the address they gave you. Unzip it to `<Documents>\BotBoard\addon`, so that this file
    sits directly in `addon`, not one folder deeper. `<Documents>` is the person's Documents folder (in PowerShell:
@@ -23,7 +26,8 @@ each step. So never install or enable `nerdsview` yourself.
      Add-Type -AssemblyName System.IO.Compression.FileSystem
      $r = [IO.Compression.ZipFile]::OpenRead($zip); $keep = @($r.Entries | ForEach-Object { $_.FullName.Replace('/', '\') }); $r.Dispose()
      $root = (Get-Item -LiteralPath $addon).FullName.TrimEnd('\')
-     if ($keep -contains 'INSTALL_FOR_CLAUDE.md' -and (Test-Path -LiteralPath "$root\INSTALL_FOR_CLAUDE.md")) {
+     if ((Split-Path $root -Leaf) -ne 'addon') { 'STOP: that is not the addon folder; nothing was removed' }
+     elseif ($keep -contains 'INSTALL_FOR_CLAUDE.md' -and (Test-Path -LiteralPath "$root\INSTALL_FOR_CLAUDE.md")) {
        Get-ChildItem -LiteralPath $root -Recurse -File -Force | Where-Object { $keep -notcontains $_.FullName.Substring($root.Length + 1) } | ForEach-Object { "removed $($_.Name)"; Remove-Item -LiteralPath $_.FullName -Force }
      }
      'addon is tidy'
@@ -50,7 +54,8 @@ each step. So never install or enable `nerdsview` yourself.
 1. Say what will happen: "This turns BotBoard off in every project and removes the add-on. Your Bot Board folders, saved
    chats and backups all stay. OK?" Wait for a yes.
 2. List the projects: `powershell -NoProfile -ExecutionPolicy Bypass -File "<addon>\botboard\scripts\turn_on_v1.ps1" -List`.
-   For each one, run the same script with `-Project "<folder>" -Off`. A folder that's gone or on an unplugged drive:
+   For each one, run the same script with `-Project "<folder>" -Off`. If it prints STILL THERE, tell the person those pages
+   still send every AI to the Bot Board, and offer to take them out (it says how). A folder that's gone or on an unplugged drive:
    skip it and say so.
 3. `claude plugin uninstall botboard-setup@botboard-local`, then `claude plugin marketplace remove botboard-local`.
 4. Offer to delete the `addon` folder; only with a yes. Leave the rest of `<Documents>\BotBoard` (how they like to work)

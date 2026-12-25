@@ -172,6 +172,8 @@ if ($ImportCodex) {
     if (-not (Test-Path -LiteralPath $root)) { exit 0 }
     $proj = [IO.Path]::GetFullPath($Project).TrimEnd('\')
     $since = (Get-Date).AddDays(-$Days)
+    # Only chats used since the Bot Board was set up, like the Claude ones (review 12-24: a 40-day-old one came in unasked).
+    $setUp = (Get-Item -LiteralPath $base).CreationTime; if ($setUp -gt $since) { $since = $setUp }
     $n = 0; $jobs = @()
     foreach ($f in (Get-ChildItem -LiteralPath $root -Recurse -Filter 'rollout-*.jsonl' | Where-Object { $_.LastWriteTime -ge $since })) {
       $meta = $null

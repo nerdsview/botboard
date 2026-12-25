@@ -28,7 +28,8 @@ If it says False: say "BotBoard's files are missing. Please install it again fro
 ## "Turn off BotBoard here"
 
 Run the same script with `-Off` added. Say that the Bot Board folder and its files stay, and that new chats there no
-longer get the safety check, saving or backups.
+longer get the safety check, saving or backups. If it prints STILL THERE, say: "Two pages in your project folder still tell
+every AI to use the Bot Board. Take them out too?" With a yes, do what it says. Turning BotBoard on again puts them back.
 
 ## "Remove the BotBoard add-on"
 
