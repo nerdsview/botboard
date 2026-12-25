@@ -1,0 +1,73 @@
+# NerdsView before-message step, version 1 (D27 fix 1: catch preferences as they're said).
+# Runs before the AI reads each owner message. If the message sounds like a preference, a correction or
+# frustration, it adds a short reminder for the AI. It never blocks a message and never changes it.
+# PowerShell only. Any error -> exit 0 with nothing.
+$ErrorActionPreference = 'SilentlyContinue'
+try {
+  $raw = (New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object Text.UTF8Encoding $false))).ReadToEnd()
+  $in = $raw | ConvertFrom-Json
+  . (Join-Path $PSScriptRoot 'nv_common.ps1')
+  $cwd = Find-NvProject $(if ($in.cwd) { [string]$in.cwd } else { (Get-Location).Path })   # the project folder, also from a subfolder
+  if (-not $cwd) { exit 0 }
+  # The chat's first message: hand over the first line once, whatever the message says.
+  $open = ''
+  $flf = Get-FirstLineFile ([string]$in.session_id)
+  if ($flf -and [IO.File]::Exists($flf)) {
+    $fl = [IO.File]::ReadAllText($flf, [Text.Encoding]::UTF8).Trim(); [IO.File]::Delete($flf)
+    if ($fl) { $open = "This is the first message of the chat. The owner relies on one status line at the top of your first reply. Before anything else, also before using any tool, write this line as it is (change it only if you know it's wrong), then a blank line, then go on:`n$fl`n`n" }
+  }
+  $p = [string]$in.prompt
+  # Long pastes are too likely to be someone else's words: no notes about them.
+  if (-not $p -or $p.Length -gt 2000) { if (-not $open) { exit 0 }; $p = '' }
+
+  $pref = "(?i)\b(always|never|from now on|from here on|here ?on ?out|going forward|in (the )?future|next time|default to|i prefer|i'?d (rather|prefer|like you to)|i want (you to|it|them|short|long|more|less|answers|replies)|i like it when|i (hate|dislike|can'?t stand)|i don'?t (like|want)|don'?t (ever|do that|use|add|say|write)|do not (ever|use|add)|(stop|quit|no more) \w+|please don'?t|make sure (you|to)|remember (that|this|to)|every (time|reply|answer)|each time|in (everything|every \w+|all \w+))\b"
+  $corr = "(?i)(\bi was wrong\b|\bmy (mistake|bad)\b|\bscratch that\b|\bignore what i said\b|\bactually,? (it|that|the \w+) (was|is) right\b|\bthat'?s not\b|\b(isn'?t|wasn'?t|not) (right|correct|quite right)\b|\b(that'?s|this is|you'?re|you are|it'?s) (wrong|incorrect)\b|\byou got\b.{0,20}\bwrong\b|^\s*(no|nope|nah)\s*[,.!]\s*(that|it|you|i)\b|\bnot what i (asked|meant|said|wanted)|\bi (said|told you|already said|already told you|asked for)\b|\bwhy did you\b|\byou (forgot|missed|ignored|misunderstood|keep)\b|\bsame mistake\b|\b(redo|undo|try again)\b)"
+  $frus = "(?i)(\bfrustrat|\bugh\b|\bcome on\b|\bseriously\?|\bfor the (second|third|last) time\b|\bhow many times\b|!!)"
+
+  $notes = New-Object System.Collections.Generic.List[string]
+
+  # Chunk 13: "Be the Manager" -> hand the AI that helper's card.
+  $hd = Join-Path $cwd 'BotBoard\Helpers'
+  if ($p -match "(?i)^\s*(?:please\s+|ok,?\s+|now\s+)?(?:be|act as)\s+(?:the|my|our)\s+([a-z][\w'-]*(?:\s[a-z][\w'-]*)?)") {
+    $want = $Matches[1].Trim()
+    $cards = @(Get-ChildItem -LiteralPath $hd -Filter *.md -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^(_|README)' })
+    $hit = $null
+    foreach ($try in @($want, ($want -split '\s')[0])) { if (-not $hit) { $hit = $cards | Where-Object { $_.BaseName -ieq $try } | Select-Object -First 1 } }
+    if ($hit) {
+      $card = [IO.File]::ReadAllText($hit.FullName, [Text.Encoding]::UTF8)
+      $notes.Add("The owner asked you to be the helper '$($hit.BaseName)'. Work from its card below for the rest of this chat: read its 'Reads first' files now, sign catch-up notes as '$($hit.BaseName)', and suggest once that they name this chat '$((Split-Path $cwd -Leaf)): $($hit.BaseName)'.`n`n$card")
+    } elseif ($cards.Count) {
+      $notes.Add("If the owner means a helper role: there is no '$want' card. Helpers here: $(($cards | ForEach-Object BaseName) -join ', '). Offer to make a '$want' card (say 'Set up helpers').")
+    }
+  }
+  $about = Join-Path $(if ($env:NERDSVIEW_HOME) { $env:NERDSVIEW_HOME } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'BotBoard' }) 'About you.md'
+  # A rule for every chat goes on the one list every chat is handed at its start (audit 12-21: rules kept only in
+  # LESSONS.md were ignored by the next two chats).
+  $isRule = $p -match "(?i)\b(make|turn) (that|this|it) (in)?to a rule\b|\bmake (that|this|it) (a|the|my|our) (\w+ )?rule\b|\b(new|house|standing) rule\b|\bfrom (now|here) on\b|\bgoing forward\b|\badd (that|this|it|a rule) to (the|my|our) rules\b|^\s*rule\s*:"
+  if ($isRule) {
+    $notes.Add("The owner may be making a rule. If so, save it now as one line, in their words, under '## Always' in $cwd\BotBoard\PLAN.md: every chat is handed that list at its start. LESSONS.md alone is not enough for a rule. (If it's how they like to work on everything, not just this project: $about instead.) Then say in one line: 'Rule saved; every new chat here gets it.' Already broken by something you made in this chat? Offer to fix it.")
+  }
+  if ($p -match $corr) {
+    $notes.Add("If this corrects you (not just a question): a wrong fact or decision -> fix it (a decision gets a new entry in DECISIONS.md that replaces the old one); a wrong way of working -> add or update a lesson in BotBoard\LESSONS.md in the owner's words (Times +1), and if it is the second time, offer to make it a rule. If the owner takes back an earlier correction, undo what you recorded for it (mark that lesson 'withdrawn'; it doesn't count toward a rule). Rules: BotBoard\Rules\6 When something looks wrong.md.")
+  }
+  if ($p -match $pref) {
+    $notes.Add("If this is a standing preference, rule or decision (not a one-off request): save it in the owner's exact words: how they like to work on everything -> $about; this project only -> BotBoard\LESSONS.md (a rule for every chat: the Always list in BotBoard\PLAN.md). A decision goes in DECISIONS.md only after their yes. Say in one line what you saved. If it isn't one, ignore this note. Rules: BotBoard\Rules\2 When the owner decides or tells you something.md.")
+  }
+  if ($p -match $frus) {
+    $notes.Add("The owner may be frustrated. Follow start-page rule 7: stop, show the assumptions most likely to be wrong with a suggested fix each, and ask which is right.")
+  }
+  # Word lists alone caught only 2 of 10 new phrasings (12-19 check), so every message also gets one short
+  # line and the AI judges. The specific notes above are the stronger nudge for clear cases.
+  if ($notes.Count -eq 0) {
+    $ctx = "BotBoard: if this message says how the owner likes things done, corrects you, or decides something, save it in their words (everything -> About you.md; this project -> LESSONS.md; decisions only after a yes) and say so in one line."
+  } else {
+    $ctx = "BotBoard note: " + ($notes -join ' ')
+  }
+  $ctx = $(if ($p) { $open + $ctx } else { $open.Trim() })
+  # The time, so entries written in this reply carry the real time, not a guess (walkthrough 12-20).
+  $ctx += " Now: $((Get-Date).ToString('yyyy-MM-dd h:mm tt'))."
+  $out = @{ hookSpecificOutput = @{ hookEventName = 'UserPromptSubmit'; additionalContext = $ctx } }
+  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+  [Console]::Out.Write(($out | ConvertTo-Json -Compress -Depth 5))
+} catch {}
+exit 0

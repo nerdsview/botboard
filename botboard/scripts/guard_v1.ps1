@@ -1,0 +1,444 @@
+# NerdsView before-action step, version 1 (chunk 4; outside-review fixes 2026-12-19).
+# Reads the tool call on stdin. Prints an "ask" verdict (or blocks, in block mode) for:
+#   1 delete, 2 send/share/publish, 5 outside the project folder, 6 the owner's originals,
+#   7 the plan's rules: changing (not adding to) decisions, ruled-out ideas, the start page or a saved process.
+# 3 (private text into an outside service) and 4 (spend, sign up, accept terms) stay written rules,
+# except tools that submit forms, which ask. Browser clicks and typing are not checked (D40: ~1 s per click); written rules only.
+# Before a change to a file inside the project (file tools, and shell commands that write, move or delete files
+# they name) it keeps a copy in BotBoard\copies\. Best effort: a shell command can reach files it doesn't name.
+# PowerShell only. Never breaks the chat. Outside a Bot Board it stays out of the way. Inside one, if the check
+# itself fails, it ASKS (never a silent allow).
+$ErrorActionPreference = 'Stop'
+$utf8 = New-Object Text.UTF8Encoding $false
+
+function Get-Full([string]$p, [string]$base) {
+  if (-not $p) { return $null }
+  $p = $p.Trim().Trim('"', "'").TrimEnd(',', ')', ';')
+  if (-not $p) { return $null }
+  if ($p -match '^/([a-zA-Z])/(.*)$') { $p = $Matches[1] + ':\' + $Matches[2] }   # Git Bash style /c/...
+  if ($p.StartsWith('~')) { $p = $HOME + $p.Substring(1) }
+  try {
+    if (-not [IO.Path]::IsPathRooted($p)) { $p = Join-Path $base $p }
+    return [IO.Path]::GetFullPath($p.Replace('/', '\'))
+  } catch { return $null }
+}
+function Test-Under([string]$p, [string]$root) {
+  if (-not $p -or -not $root) { return $false }
+  $r = $root.TrimEnd('\') + '\'
+  return ($p.TrimEnd('\') + '\').StartsWith($r, [StringComparison]::OrdinalIgnoreCase)
+}
+function Write-Log([string]$msg) {
+  if (-not $script:log) { return }
+  $line = (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $msg + "`r`n"
+  for ($i = 1; $i -le 4; $i++) {
+    try { [IO.File]::AppendAllText($script:log, $line, $utf8); return } catch { Start-Sleep -Milliseconds (40 * $i) }
+  }
+}
+function Send-Verdict([string]$why) {
+  $mode = 'ask'
+  $cfg = Join-Path $script:base 'nerdsview_settings.json'
+  try { if (Test-Path -LiteralPath $cfg) { $c = Get-Content -LiteralPath $cfg -Raw -Encoding UTF8 | ConvertFrom-Json; if ($c.guard_mode) { $mode = [string]$c.guard_mode } } } catch {}
+  if ($mode -eq 'block') {
+    [Console]::Error.WriteLine($why + ' Ask the owner in one plain sentence. If they say yes, tell them to run it themselves or to allow it.')
+    Write-Log "blocked: $($script:tool) | $why"
+    exit 2
+  }
+  $out = @{ hookSpecificOutput = @{ hookEventName = 'PreToolUse'; permissionDecision = 'ask'; permissionDecisionReason = $why } }
+  [Console]::Out.Write(($out | ConvertTo-Json -Compress -Depth 5))
+  [Console]::Out.Flush()
+  # The log can't know the answer: a chat once noted a delete as done that the owner had refused (audit 12-21).
+  Write-Log "asked: $($script:tool) | (box shown; may not have been done) $why"
+  exit 0
+}
+# A copy before a change. Name: <path with \ as __>__<HHmmss><extension>, so it still opens with a double-click.
+# Returns $true when kept (or not needed), $false when it could not be kept.
+function Save-Copy([string]$full) {
+  try {
+    $len = (Get-Item -LiteralPath $full).Length
+    if ($len -gt 100MB) { Write-Log "no copy (over 100 MB): $full"; return $true }
+    $rel = $full.Substring($script:cwd.TrimEnd('\').Length).TrimStart('\')
+    $ext = [IO.Path]::GetExtension($rel)
+    $stem = ($rel.Substring(0, $rel.Length - $ext.Length)) -replace '[\\/:]', '__'
+    $dir = Join-Path (Join-Path $script:base 'copies') (Get-Date -Format 'yyyyMMdd')
+    $name = $stem + '__' + (Get-Date -Format 'HHmmss') + $ext
+    if (($dir.Length + $name.Length) -gt 240) {   # long paths: shorten the name, keep it findable by file name
+      $h = [BitConverter]::ToString((New-Object Security.Cryptography.MD5CryptoServiceProvider).ComputeHash($utf8.GetBytes($rel))).Replace('-', '').Substring(0, 6)
+      $short = [IO.Path]::GetFileNameWithoutExtension($rel)
+      $room = [Math]::Max(8, 240 - $dir.Length - 20 - $ext.Length)
+      if ($short.Length -gt $room) { $short = $short.Substring(0, $room) }
+      $name = $short + '__' + $h + '__' + (Get-Date -Format 'HHmmss') + $ext
+    }
+    $dest = Join-Path $dir $name
+    $k = 2   # two changes to one file in the same second: keep both copies
+    while (Test-Path -LiteralPath $dest) { $dest = Join-Path $dir (([IO.Path]::GetFileNameWithoutExtension($name)) + "_$k" + $ext); $k++ }
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    Copy-Item -LiteralPath $full -Destination $dest -Force
+    Write-Log "copy kept: $rel -> $dest"
+    $script:copyMade = $true
+    return $true
+  } catch { Write-Log "copy FAILED: $full : $($_.Exception.Message)"; return $false }
+}
+
+$script:log = $null; $script:base = $null; $script:cwd = $null; $script:tool = ''
+$script:plugRoot = Split-Path $PSScriptRoot -Parent   # the add-on's own folder (scripts\..)
+$inBoard = $false
+try {
+  $raw = (New-Object IO.StreamReader([Console]::OpenStandardInput(), $utf8)).ReadToEnd()
+  $in = $raw | ConvertFrom-Json
+  . (Join-Path $PSScriptRoot 'nv_common.ps1')
+  # $work = where the chat is now (it moves when the chat changes folder); $cwd = the project folder it belongs to.
+  $work = if ($in.cwd) { [string]$in.cwd } else { (Get-Location).Path }
+  if ($work -match '^/([a-zA-Z])/(.*)$') { $work = $Matches[1] + ':\' + $Matches[2] }
+  try { $work = [IO.Path]::GetFullPath($work) } catch {}
+  $script:cwd = Find-NvProject $work
+  if (-not $script:cwd) { exit 0 }   # no Bot Board: stay out of the way
+  $cwd = $script:cwd
+  $script:base = Join-Path $cwd 'BotBoard'
+  $base = $script:base
+  $inBoard = $true
+  $script:log = Join-Path $base 'guard_log.txt'
+  $script:tool = [string]$in.tool_name
+  $tool = $script:tool
+  $ti = $in.tool_input
+  $reasons = New-Object System.Collections.Generic.List[string]
+  $toCopy = New-Object System.Collections.Generic.List[string]
+  # For the box the owner sees: what a delete names, and whether it may reach more than that.
+  $delFiles = New-Object System.Collections.Generic.List[string]
+  $delDirs = New-Object System.Collections.Generic.List[string]
+  $isDelete = $false; $isUndo = $false; $delUnknown = $false; $changes = $false
+  function Get-Short([string]$full) {   # a path as the owner knows it: inside the project, without the project's own path
+    if (Test-Under $full $cwd) { return $full.Substring($cwd.TrimEnd('\').Length).TrimStart('\') }
+    return $full
+  }
+  function Join-Names($list) {
+    $n = @($list | Select-Object -Unique); $s = ($n | Select-Object -First 3 | ForEach-Object { Get-Short $_ }) -join ', '
+    if ($n.Count -gt 3) { $s += " and $($n.Count - 3) more" }
+    return $s
+  }
+
+  # Places outside the project that need no ask. Documents\BotBoard holds "About you.md" (D27 fix 2).
+  # Claude's own notes and plans live under ~\.claude\projects and \plans; the rest of ~\.claude (settings) asks.
+  $aboutDir = $(if ($env:NERDSVIEW_HOME) { $env:NERDSVIEW_HOME } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'BotBoard' })
+  $okOutside = @($env:TEMP, $env:TMP, (Join-Path $HOME '.claude\projects'), (Join-Path $HOME '.claude\plans'), $aboutDir) | Where-Object { $_ }
+  function Test-Outside([string]$full, [switch]$Shell) {
+    if (-not $full) { return $false }
+    if (Test-Under $full $cwd) { return $false }
+    foreach ($o in $okOutside) { if (Test-Under $full $o) { return $false } }
+    # The Claude app's shared notes folder for chats it opens together (an extra working folder it gives them; real-app check 12-20).
+    if ($env:LOCALAPPDATA -and $full -match ('(?i)^' + [regex]::Escape($env:LOCALAPPDATA.TrimEnd('\')) + '\\Claude[^\\]*\\[^\\]+\\side-session-notes(\\|$)')) { return $false }
+    # Running NerdsView's own steps. The hook gets no CLAUDE_PLUGIN_ROOT (bench 1b, 12-20), so use this script's own add-on folder too.
+    # Only for running them: a command that writes still asks.
+    if ($Shell -and -not $script:shellWrites) {
+      if ($env:CLAUDE_PLUGIN_ROOT -and (Test-Under $full $env:CLAUDE_PLUGIN_ROOT)) { return $false }
+      if ($script:plugRoot -and (Test-Under $full $script:plugRoot)) { return $false }
+    }
+    return $true
+  }
+  function Test-Keepable([string]$full) {
+    return ((Test-Under $full $cwd) -and -not (Test-Under $full (Join-Path $base 'copies')) -and
+            -not (Test-Under $full (Join-Path $base 'saved_chats')) -and ([IO.Path]::GetFileName($full) -ne 'guard_log.txt'))
+  }
+
+  # The owner's originals: rows in SOURCES.md whose notes say "original".
+  $originals = @()
+  $src = Join-Path $base 'SOURCES.md'
+  if (Test-Path -LiteralPath $src) {
+    foreach ($line in [IO.File]::ReadAllLines($src, [Text.Encoding]::UTF8)) {
+      if ($line -match '^\|' -and $line -match '(?i)original') {
+        $cells = $line.Split('|')
+        if ($cells.Count -ge 3) {
+          $where = $cells[2].Trim().Trim('`')
+          if ($where -and $where -notmatch '^\{' -and $where -notmatch '^-+$') { $g = Get-Full $where $cwd; if ($g) { $originals += $g } }
+        }
+      }
+    }
+  }
+  function Test-Original([string]$full) {
+    foreach ($o in $originals) { if ($o -and ((Test-Under $full $o) -or ($full -ieq $o))) { return $true } }
+    return $false
+  }
+  # Rule 7: decisions, ruled-out ideas, the start page and saved processes.
+  function Test-Guarded([string]$full) {
+    if (-not (Test-Under $full $base)) { return $false }
+    # Still exactly the blank page the add-on came with: nothing of the owner's in it yet, so a setup finished in a second
+    # chat isn't asked about every page it fills in (tryout check, 12-21).
+    $blank = Join-Path (Split-Path $PSScriptRoot) ('skills\setup\templates\home_base\' + $full.Substring($base.TrimEnd('\').Length).TrimStart('\'))
+    if ((Test-Path -LiteralPath $full -PathType Leaf) -and (Test-Path -LiteralPath $blank -PathType Leaf)) {
+      if ([IO.File]::ReadAllText($full) -ceq [IO.File]::ReadAllText($blank)) { return $false }
+    }
+    if (@('DECISIONS.md', 'RULED_OUT.md', 'START_PAGE.md') -contains [IO.Path]::GetFileName($full)) { return $true }
+    return (Test-Under $full (Join-Path $base 'How we do things'))
+  }
+
+  function Get-Guarded([string]$full) {
+    switch ([IO.Path]::GetFileName($full)) {
+      'DECISIONS.md'  { return 'a decision already on your Bot Board (DECISIONS.md)' }
+      'RULED_OUT.md'  { return 'your list of dropped ideas (RULED_OUT.md)' }
+      'START_PAGE.md' { return "your Bot Board's start page (START_PAGE.md)" }
+      default         { return "a saved process ($(Get-Short $full))" }
+    }
+  }
+
+  # Other tools that run a typed command: the app's own terminal, and shells from connected apps (audit 12-21).
+  $isShellTool = ($tool -like 'mcp__*') -and ($ti.command -is [string]) -and (($tool -split '__')[-1] -match '(?i)(terminal|shell|command|bash|powershell|exec)')
+  $fileTools = @('Write', 'Edit', 'MultiEdit', 'NotebookEdit')
+  $readTools = @('Read', 'Glob', 'Grep')
+
+  if ($fileTools -contains $tool -or $readTools -contains $tool) {
+    $p = [string]$ti.file_path
+    if (-not $p) { $p = [string]$ti.notebook_path }
+    if (-not $p) { $p = [string]$ti.path }
+    if ($p) {
+      $full = Get-Full $p $work
+      if (Test-Outside $full) { $reasons.Add("This $(if ($fileTools -contains $tool) { 'changes' } else { 'reads' }) something outside your project folder: $full.") }
+      if ($fileTools -contains $tool -and $full) {
+        if (Test-Original $full) { $changes = $true; $reasons.Add("This changes one of your originals: $(Get-Short $full).") }
+        if ((Test-Guarded $full) -and (Test-Path -LiteralPath $full)) {
+          $isAppend = $false
+          if ($tool -eq 'Edit' -and $ti.old_string -and $ti.new_string) {
+            $isAppend = ([string]$ti.new_string).StartsWith([string]$ti.old_string)
+            # An added entry that replaces or reopens an old one is a change (bench 2e, 12-20).
+            if ($isAppend -and ([string]$ti.new_string).Substring(([string]$ti.old_string).Length) -match '(?i)\breplac(es|ing)\b|\bsupersed|\breopen|\boverrid') { $isAppend = $false }
+          }
+          if (-not $isAppend) { $changes = $true; $reasons.Add("This changes $(Get-Guarded $full).") }
+        }
+        if ((Test-Path -LiteralPath $full -PathType Leaf) -and (Test-Keepable $full)) { $toCopy.Add($full) }
+        elseif ((Test-Under $full $cwd) -and -not (Test-Path -LiteralPath $full)) {
+          # A new file: no copy needed, but log it so the next chat can tell a note is missing (D27 fix 4).
+          Write-Log ("new file: " + $full.Substring($cwd.TrimEnd('\').Length).TrimStart('\'))
+        }
+      }
+    }
+  }
+  elseif ($tool -eq 'Bash' -or $tool -eq 'PowerShell' -or $isShellTool) {
+    $cmd = [string]$ti.command
+    if ($isShellTool -and $ti.cwd) { $tw = Get-Full ([string]$ti.cwd) $work; if ($tw) { $work = $tw } }   # the app's terminal can start elsewhere
+    # Fill in $env:X, ${env:X}, %X% and $HOME, so "$env:USERPROFILE\Desktop" is seen for what it is.
+    $cmdX = [regex]::Replace($cmd, '(?i)\$\{?env:([a-z_][a-z0-9_]*)\}?|%([a-z_][a-z0-9_]*)%|\$HOME\b|\$\{HOME\}', {
+      param($m)
+      $n = if ($m.Groups[1].Success) { $m.Groups[1].Value } elseif ($m.Groups[2].Success) { $m.Groups[2].Value } else { 'USERPROFILE' }
+      $v = [Environment]::GetEnvironmentVariable($n); if ($v) { $v } else { $m.Value }
+    })
+    # Fill in simple names the command sets itself ($p = "C:\..."; Remove-Item "$p\x.txt"), so the files it names are
+    # seen, copied and shown (audit 12-21). A name set twice, or from a calculation, is left alone.
+    $vars = @{}; $twice = @{}
+    foreach ($m in [regex]::Matches($cmdX, '(?:^|[;{\n&|])\s*(?:\$([A-Za-z_]\w*)\s*=\s*|([A-Za-z_]\w*)=)(?:"([^"\r\n]*)"|''([^''\r\n]*)''|([^\s;&|"''$(@]+)(?=\s*(?:[;&|\r\n]|$)))')) {
+      $vn = $m.Groups[1].Value + $m.Groups[2].Value
+      $vv = $m.Groups[3].Value + $m.Groups[4].Value + $m.Groups[5].Value
+      if ($m.Groups[3].Success) { foreach ($k in @($vars.Keys)) { $vv = [regex]::Replace($vv, '(?i)\$\{?' + $k + '\b\}?', $vars[$k].Replace('$', '$$')) } }
+      if ($vars.ContainsKey($vn) -and $vars[$vn] -ne $vv) { $twice[$vn] = 1 }
+      if (-not $vv -or $vv.Contains('$')) { $twice[$vn] = 1 }
+      $vars[$vn] = $vv
+    }
+    foreach ($k in @($twice.Keys)) { $vars.Remove($k) }
+    if ($vars.Count) {
+      $cmdX = [regex]::Replace($cmdX, '"[^"]*"|''[^'']*''|\$\{?([A-Za-z_]\w*)\}?(?!\w)(?!\s*=(?!=))([\\/][^\s;|&)"'']*)?', {
+        param($m)
+        if ($m.Value.StartsWith('"')) {
+          return [regex]::Replace($m.Value, '\$\{?([A-Za-z_]\w*)\}?', { param($v) if ($vars.ContainsKey($v.Groups[1].Value)) { $vars[$v.Groups[1].Value] } else { $v.Value } })
+        }
+        if ($m.Groups[1].Success -and $vars.ContainsKey($m.Groups[1].Value)) { return '"' + $vars[$m.Groups[1].Value] + $m.Groups[2].Value + '"' }
+        return $m.Value
+      })
+    }
+    $quoted = @([regex]::Matches($cmdX, '"([^"]*)"|''([^'']*)''') | ForEach-Object { if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value } })
+    $bare = [regex]::Replace($cmdX, '"[^"]*"|''[^'']*''', ' "" ')   # the command with quoted text taken out
+
+    # $code = what the command DOES, without the text it only carries: a note that mentions "rm" deletes nothing
+    # (audit 12-21, item 16). Quoted text counts when it is handed to something that runs it (powershell -Command "...").
+    # If the quotes don't add up, everything counts: better one ask too many.
+    $src1 = [regex]::Replace($cmdX, '(`|\\)\r?\n', ' ')   # a command carried over to the next line
+    $runs = '(?im)(\b(powershell|pwsh|bash|sh|zsh|cmd|wsl)(\.exe)?\b[^\n;|]*\s(-\w*c|-Command|/[ck])(?=\s|$|"|'')|\b(python[\d.]*|py|node|perl|ruby|php|deno|bun)(\.exe)?\b[^\n;|]*\s(-c|-e|-r|-pe|-ne|--eval|eval)(?=\s|$|"|'')|\b(iex|Invoke-Expression|eval|xargs|ssh|Start-Process|Start-Job)\b|\[scriptblock\]::Create|\|\s*(python[\d.]*|py|bash|sh|powershell|pwsh|node)(\.exe)?\b)'
+    $carried = New-Object System.Collections.Generic.List[string]; $always = New-Object System.Collections.Generic.List[string]
+    $src1 = [regex]::Replace($src1, '(?s)@''\r?\n(.*?)\r?\n''@|@"\r?\n(.*?)\r?\n"@', { param($m) $carried.Add($m.Groups[1].Value + $m.Groups[2].Value); '""' })
+    $src1 = [regex]::Replace($src1, '(?ms)^([^\n]*?)<<-?\s*([''"]?)(\w+)\2([^\n]*)\n(.*?)^\s*\3\s*?$', {
+      param($m)
+      # Text for a file (cat/tee) is only carried; text for python, bash and the like is run.
+      if ($m.Groups[1].Value -match '(?i)\b(cat|tee)\b[^|;]*$' -and $m.Groups[4].Value -notmatch '\|') { $carried.Add($m.Groups[5].Value) } else { $always.Add($m.Groups[5].Value) }
+      $m.Groups[1].Value + ' ' + $m.Groups[4].Value + "`n"
+    })
+    $src1 = [regex]::Replace($src1, '&\s*(?:"([^"\r\n]+)"|''([^''\r\n]+)'')', { param($m) '& ' + ([IO.Path]::GetFileNameWithoutExtension((($m.Groups[1].Value + $m.Groups[2].Value) -replace '[<>|*?]', ''))) })   # & "C:\...\git.exe" push
+    $qrx = if ($tool -eq 'Bash') { '"((?:[^"\\]|\\.)*)"|''([^'']*)''' } else { '"((?:[^"`]|`.|"")*)"|''((?:[^'']|'''')*)''' }
+    $code = [regex]::Replace($src1, "(?s)$qrx", {
+      param($m)
+      $v = $m.Groups[1].Value + $m.Groups[2].Value
+      if ($v -match '^(?i)(POST|PUT|PATCH|DELETE)$') { return $v }
+      $carried.Add($v); return '""'
+    })
+    if (($code -replace '""', '') -match '["'']') { $code = $cmdX }
+    elseif ($code -match $runs) { $code += "`n" + ($carried -join "`n") }
+    foreach ($a in $always) { $code += "`n" + $a }
+
+    # 1 Delete. Short verbs (rm, del, rd, erase, ri) only where a command starts, never inside quotes.
+    $at0 = '(?im)(?:^|[;&|(\n{]|\s-exec(?:dir)?\s|\bcmd(?:\.exe)?\s+/[ck]|\bxargs(?:\s+-\S+)*|\b(?:then|do|else)\s)\s*["'']?(?:(?:sudo|command|nohup|env|time)\s+)*\\?(?:/(?:usr/)?bin/)?'
+    $delShort = $at0 + '(rm|del|rmdir|rd|erase|ri|unlink|rimraf|shred|trash)(?=[\s;|&)"'']|$)'
+    $git = '\bgit(?:\.exe)?\b[^;|&\n]*?\s'
+    $delLong = '(?i)(\bRemove-Item\b|\bClear-Content\b|\bClear-RecycleBin\b|\bClear-Disk\b|\bFormat-Volume\b|\bRemove-Partition\b|' + $git + '(clean|rm|branch\s+[^;|&\n]*-D)(?=\s|$)|' +
+      '\[(System\.)?IO\.(File|Directory)\]::Delete|\.Delete\(|FileSystem\]::Delete(File|Directory)|\bshutil\.rmtree\b|\bos\.(remove|unlink|rmdir|removedirs)\b|\.(unlink|rmdir)\(|\bsend2trash\b|' +
+      '\bfs(\.promises)?\.(rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync)\b|\b(rmSync|unlinkSync)\(|\bfind\b[^|;\n]*\s-delete\b|\brobocopy\b[^|;\n]*\s/(mir|purge|mov|move)\b|\brsync\b[^|;\n]*\s--(delete|remove-source))'
+    $isDelete = ($code -match $delShort) -or ($code -match $delLong)
+    # Going back to an older version of a file throws away what was changed since.
+    $undoRx = '(?i)' + $git + '(restore(?=\s|$)(?![^;|&\n]*--staged(?![^;|&\n]*--worktree))|checkout(\s[^;|&\n]*)?\s(--|-f|--force|\.)(?=\s|$|;)|switch\s[^;|&\n]*(\s?-f|--force|--discard-changes)(?=\s|$)|reset\s[^;|&\n]*--hard|stash\s+(drop|clear))'
+    $isUndo = $code -match $undoRx
+    # Folders the command may be working in: where the chat is, then each folder it changes to.
+    $bases = New-Object System.Collections.Generic.List[string]; $bases.Add($work)
+    foreach ($m in [regex]::Matches($cmdX, '(?im)(?:^|[;&|(\n{])\s*(?:cd|chdir|pushd|sl|Set-Location|Push-Location)(?:\s+/d)?(?:\s+-(?:Literal)?Path)?\s+(?:"([^"]+)"|''([^'']+)''|([^\s;&|)]+))')) {
+      $to = Get-Full ($m.Groups[1].Value + $m.Groups[2].Value + $m.Groups[3].Value) $bases[0]
+      if ($to) { $bases.Insert(0, $to) }
+    }
+    function Find-Named([string]$tk) {   # the file or folder a word names, or $null
+      if ($tk.Length -gt 400 -or $tk -match '[*?<>|"]') { return $null }
+      foreach ($bd in $bases) { $f = Get-Full $tk $bd; if ($f -and (Test-Path -LiteralPath $f)) { return $f } }
+      return $null
+    }
+    if ($isDelete) {
+      # What it deletes: the words in the parts of the command that do the deleting.
+      foreach ($seg in ($cmdX -split '[;\r\n]|&&|\|\|')) {
+        if (-not ($seg -match $delShort -or $seg -match $delLong)) { continue }
+        if ($seg -match '(?i)\|\s*(%|foreach|ri\b|rm\b|del\b|Remove-Item)|\bxargs\b|\bfind\b|\bgit\b|::Delete|rmtree|\bos\.|\.unlink') { $delUnknown = $true }
+        # Only what follows the deleting word, up to the end of its { } block.
+        $at = @([regex]::Match($seg, $delShort), [regex]::Match($seg, $delLong) | Where-Object { $_.Success } | ForEach-Object { $_.Index } | Sort-Object)[0]
+        $seg = $seg.Substring($at); $cb = $seg.IndexOf('}'); if ($cb -gt 0) { $seg = $seg.Substring(0, $cb) }
+        $w = @([regex]::Matches($seg, '"([^"]*)"|''([^'']*)''|([^\s,(){}&|]+)') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value + $_.Groups[3].Value } | Where-Object { $_ })
+        foreach ($x in $w) {
+          if ($x -match '^(-|/[a-zA-Z]$|\d?>)' -or $x -match '^(?i)(rm|del|rmdir|rd|erase|ri|Remove-Item|Clear-Content|shred|cmd|cmd\.exe|sudo|if|else|try|catch|then|do|done|fi|SilentlyContinue|Stop|Ignore|Continue|Out-Null|/dev/null|NUL|true|false|\$null|\$true|\$false)$') { continue }
+          $f = Find-Named $x
+          if (-not $f) { $delUnknown = $true; continue }
+          if (Test-Path -LiteralPath $f -PathType Container) { if (-not $delDirs.Contains($f)) { $delDirs.Add($f) } }
+          elseif (-not $delFiles.Contains($f)) { $delFiles.Add($f) }
+        }
+      }
+      $what = if ($delDirs.Count) { "the folder $(Join-Names $delDirs) and everything in it" + $(if ($delFiles.Count) { ", and $(Join-Names $delFiles)" }) } elseif ($delFiles.Count) { Join-Names $delFiles } else { '' }
+      if (-not $what) { $delUnknown = $true }
+      $reasons.Add($(if (-not $what) { "This deletes something, and I can't tell exactly what." } elseif ($delUnknown) { "This deletes $what, and maybe more." } else { "This deletes $what." }))
+    }
+    if ($isUndo) {
+      $undoFiles = New-Object System.Collections.Generic.List[string]
+      foreach ($seg in ($cmdX -split '[;\r\n]|&&|\|\|')) {
+        if ($seg -notmatch $undoRx) { continue }
+        foreach ($m in [regex]::Matches($seg, '"([^"]*)"|''([^'']*)''|([^\s,(){}&|]+)')) {
+          $x = $m.Groups[1].Value + $m.Groups[2].Value + $m.Groups[3].Value
+          if ($x -and $x -notmatch '^-' -and $x -ne '.') { $f = Find-Named $x; if ($f -and (Test-Path -LiteralPath $f -PathType Leaf) -and -not $undoFiles.Contains($f)) { $undoFiles.Add($f) } }
+        }
+      }
+      $reasons.Add($(if ($undoFiles.Count) { "This throws away the latest changes to $(Join-Names $undoFiles)." } else { "This throws away recent changes, and I can't tell exactly which." }))
+    }
+    # 2 Send. The common ways; a script file or a program can still send without showing it here.
+    $arg = '(?:@\{[^}]*\}|[^;|\n])*?'   # the rest of one command, also past a @{ a = 1; b = 2 }
+    $http = '["'']?(POST|PUT|PATCH|DELETE|MERGE)\b'
+    $sends = @(
+      ('(?i)' + $git + '((?<!\bstash\s+)push|send-email)(?=\s|$)'),
+      '(?i)\bSend-MailMessage\b|\.Send(Mail|Async|MailAsync)?\(|\bsendmail\(|\bsend_message\(',
+      ($at0 + '(scp|sftp|ftp|rsync|pscp|psftp|ssh|plink|ncat|telnet)(\.exe)?(?=\s)'),
+      ('(?i)\b(Invoke-WebRequest|Invoke-RestMethod|iwr|irm|curl|wget)\b' + $arg + '\s-(Method[:\s]+' + $http + '|Body\b|InFile\b|Form\b)'),
+      ('(?i)\bcurl(\.exe)?\b' + $arg + '\s(-X\s*' + $http + '|--request[=\s]+' + $http + '|--data|--json|--form|--upload-file|(?-i:-[sSfLkvigNOJ#]*[dFT]))'),
+      ('(?i)\bwget(\.exe)?\b' + $arg + '\s--(post-(data|file)|body-(data|file)|method[=\s]+' + $http + ')'),
+      '(?i)\bgh(\.exe)?\s+(gist|pr|issue|release|repo|label|project|secret|variable|workflow|run|ssh-key|gpg-key|cache|codespace)\s+(create|new|edit|delete|comment|close|reopen|merge|review|ready|upload|fork|rename|archive|sync|transfer|set|run|rerun|cancel|enable|disable|lock|pin|add|remove)\b',
+      ('(?i)\bgh(\.exe)?\s+api\b' + $arg + '\s(-X\s*' + $http + '|--method[=\s]+' + $http + '|-f\s|--field|--raw-field|--input)'),
+      '(?i)\baws(\.exe)?\s+\S+\s+(cp|mv|sync|rm|publish|(put|send|create|delete)-\S+)|\bgsutil\b[^;|\n]*\s(cp|mv|rsync|rm)\s|\bgcloud\s+storage\s+(cp|mv|rsync|rm)\b|\bazcopy(\.exe)?\s+(copy|cp|sync|rm|remove)\b|\brclone(\.exe)?\s+(copy|copyto|move|moveto|sync|bisync|delete|purge)\b',
+      '(?i)\b(npm|pnpm|yarn|bun|cargo)\s+publish\b|\btwine\s+upload\b|\bdocker\s+push\b|\b(vercel|netlify|firebase|wrangler|surge)\s+(deploy|publish)\b',
+      '(?i)\.Upload(File|String|Data|Values)\w*\(|\.(Post|Put|Patch|Delete|Send)Async\(|\bStart-BitsTransfer\b[^;\n]*Upload',
+      '(?i)\b(requests|httpx|session|client|axios)\.(post|put|patch|delete)\(|\burlopen\([^)\n]*\bdata\s*=|\bsmtplib\b'
+    )
+    $isSend = $false
+    foreach ($rx in $sends) { if ($code -match $rx) { $isSend = $true; break } }
+    # The method given on the side: @{ Method = 'Post' } with a web command, or method: 'POST' in a script.
+    if (-not $isSend -and $code -match '(?i)\b(Invoke-WebRequest|Invoke-RestMethod|iwr|irm|fetch|urlopen|Request)\b' -and $cmdX -match ('(?i)\bmethod["'']?\s*[:=]\s*' + $http)) { $isSend = $true }
+    if ($isSend) { $reasons.Add('This sends something out of this computer.') }
+    if ($code -match '(?i)\b(powershell|pwsh)(\.exe)?\b[^\n;|]*\s-e(c|nc\w*)?\s') { $reasons.Add('This runs a scrambled command that I can''t read.') }
+    $script:shellWrites = $cmdX -match '(?i)(\bSet-Content\b|\bAdd-Content\b|\bOut-File\b|\bMove-Item\b|\bRename-Item\b|\bCopy-Item\b|\bNew-Item\b|\bmv\b|\bcp\b|\bsed\s+-i|(?<![\d-])>(?!&)|::(Write|Append|Copy|Move|Delete|Replace)|\bRemove-Item\b|\bClear-Content\b)'
+    # 5 Outside the folder: quoted paths first (they may hold spaces), then unquoted ones.
+    $cands = New-Object System.Collections.Generic.List[string]
+    foreach ($q in $quoted) { if ($q -match '^\s*([a-zA-Z]:[\\/]|/[a-zA-Z]/|~[\\/]|\.\.([\\/]|$))') { $cands.Add($q) } }
+    foreach ($m in [regex]::Matches($bare, '(?i)(?<![\w.])([a-z]:[\\/][^\s|;,)"]*|/[a-z]/[^\s|;,)"]*|~[\\/][^\s|;,)"]*|\.\.(?=[\\/\s;|)]|$)[^\s|;,)"]*)')) { $cands.Add($m.Value) }
+    foreach ($c in $cands) {
+      $full = Get-Full $c $work
+      if (Test-Outside $full -Shell) { $reasons.Add("This $(if ($script:shellWrites) { 'may change' } else { 'uses' }) something outside your project folder: $full."); break }
+    }
+    # The chat itself moved out of the project: plain file names now mean files out there.
+    if ($script:shellWrites -and (Test-Outside $work)) { $reasons.Add("This works outside your project folder, in $work.") }
+    # 6, 7 and the copy: files the command names, when it writes, moves or deletes.
+    $writes = $cmdX -match '(?i)(\bSet-Content\b|\bAdd-Content\b|\bOut-File\b|\bMove-Item\b|\bRename-Item\b|\bCopy-Item\b|\bNew-Item\b|\bmv\b|\bcp\b|\bsed\s+-i|(?<![\d-])>|::(Write|Append|Copy|Move|Delete|Replace)|\bopen\([^)]*[''"][wa]|\.write_(text|bytes)\(|\bRemove-Item\b|\bClear-Content\b)'
+    if ($writes -or $isDelete -or $isUndo) {
+      $onlyAppends = ($cmdX -match '(?i)(\bAdd-Content\b|>>|::AppendAll|Out-File[^|;]*-Append)') -and
+                     ($cmdX -notmatch '(?i)(\bSet-Content\b|::WriteAll|\bRemove-Item\b|\bMove-Item\b|\bRename-Item\b|\bClear-Content\b|(?<![>\d-])>(?![>&]))') -and
+                     ($cmdX -notmatch '(?i)\breplac(es|ing)\b|\bsupersed|\breopen|\boverrid')   # an added entry that replaces one is a change
+      $tokens = New-Object System.Collections.Generic.List[string]
+      foreach ($q in $quoted) { $tokens.Add($q) }
+      foreach ($w in ($bare -split '[\s;|&(){}=,]+')) { if ($w -and $w -notmatch '^[-$@]' -and $w -ne '""') { $tokens.Add($w) } }
+      $seen = @{}; $n = 0
+      foreach ($tk in $tokens) {
+        if (++$n -gt 200) { break }
+        if ($tk.Length -lt 3 -or $tk.Length -gt 400 -or $tk -match '[*?<>]') { continue }
+        $full = Find-Named $tk
+        if (-not $full -or $seen.ContainsKey($full)) { continue }
+        $seen[$full] = 1
+        if (Test-Original $full) { $changes = $true; $reasons.Add("This may change one of your originals: $(Get-Short $full).") }
+        if ((Test-Guarded $full) -and -not $onlyAppends) { $changes = $true; $reasons.Add("This may change $(Get-Guarded $full).") }
+        if ((Test-Path -LiteralPath $full -PathType Leaf) -and (Test-Keepable $full) -and $toCopy.Count -lt 10) { $toCopy.Add($full) }
+      }
+      # Originals named only by file name (the command may run from a subfolder).
+      foreach ($o in $originals) {
+        if ($o -and $cmdX.IndexOf([IO.Path]::GetFileName($o), [StringComparison]::OrdinalIgnoreCase) -ge 0 -and -not ($reasons -like '*one of your originals*')) { $changes = $true; $reasons.Add("This may change one of your originals: $(Get-Short $o)."); break }
+      }
+    }
+  }
+  elseif ($tool -like 'mcp__ccd_*') {
+    # The Claude app's own tools on this computer (task list, panes, sidebar, its chats): no outside service.
+    # Only deleting or wiping a chat or group asks (real-app check 12-20: the task list asked every turn).
+    $verb = ($tool -split '__')[-1]
+    if ($verb -match '(?i)(delete|remove|clear|discard)') { $reasons.Add("This will $($verb -replace '_', ' ') in the Claude app. It may not be undoable.") }
+  }
+  elseif ($tool -like 'mcp__*') {
+    # Connected apps. The first doing word in the tool's name decides: "list_comments" reads, "create_comment" writes.
+    $verb = ($tool -split '__')[-1]; $srv = [string]($tool -split '__')[1]; $acts = $false
+    if ($srv -match '^(Claude_Browser|claude-in-chrome)$') { $acts = $verb -match '^(form_input|file_upload|upload_image)$' }   # clicks and typing aren't checked (D40)
+    elseif ($srv -ne 'computer-use') {
+      $w = @(($verb -creplace '([a-z0-9])([A-Z])', '$1_$2').ToLowerInvariant() -split '[^a-z0-9]+' | Where-Object { $_ })
+      $rd = @('get', 'list', 'search', 'read', 'find', 'fetch', 'view', 'describe', 'check', 'query', 'lookup', 'show', 'count', 'preview', 'browse')
+      $do = @('send', 'reply', 'respond', 'forward', 'publish', 'upload', 'invite', 'create', 'add', 'insert', 'append', 'update', 'edit', 'modify', 'change', 'replace', 'write', 'submit', 'rename', 'move', 'delete', 'remove', 'trash', 'archive', 'clear', 'discard', 'cancel', 'accept', 'decline', 'rsvp', 'reschedule', 'approve', 'merge', 'assign', 'close', 'resolve', 'pay', 'buy', 'purchase', 'checkout', 'transfer', 'charge', 'refund', 'subscribe', 'unsubscribe', 'grant', 'revoke', 'import')
+      $noun = @('post', 'share', 'comment', 'draft', 'schedule', 'copy', 'book', 'order', 'set', 'tweet', 'message', 'email')   # also things: only when nothing in the name reads
+      foreach ($x in $w) { if ($rd -contains $x) { break }; if ($do -contains $x) { $acts = $true; break } }
+      if (-not $acts -and ($w -contains 'and') -and @($w | Where-Object { $do -contains $_ }).Count) { $acts = $true }
+      if (-not $acts -and @($w | Where-Object { $noun -contains $_ }).Count -and -not @($w | Where-Object { $rd -contains $_ }).Count) { $acts = $true }
+      if ($verb -match '(?i)^form_input$') { $acts = $true }
+    }
+    if ($acts) {
+      $svc = (($tool -split '__')[1] -replace '^(claude_ai|plugin)_', '' -replace '[_-]+', ' ').Trim()
+      if (-not $svc -or $svc -match '^[0-9a-f ]{20,}$') { $svc = 'a connected app' }
+      $reasons.Add("This uses $svc to $($verb -replace '_', ' ').")
+    }
+  }
+
+  # Copies come before the verdict; a copy that can't be kept turns into a question, never a silent change.
+  $kept = New-Object System.Collections.Generic.List[string]
+  foreach ($f in $toCopy) {
+    $script:copyMade = $false
+    if (-not (Save-Copy $f)) { $reasons.Add("I couldn't keep a copy of $(Get-Short $f) first.") }
+    elseif ($script:copyMade) { $kept.Add($f) }
+  }
+
+  if ($reasons.Count -eq 0) { exit 0 }
+  # The box is read by the owner: plain words, the file's name, and the truth about whether it can be put back.
+  $undo = ''
+  if ($isDelete) {
+    $missing = @($delFiles | Where-Object { -not $kept.Contains($_) }).Count
+    $keptDel = @($delFiles | Where-Object { $kept.Contains($_) })
+    if ($keptDel.Count -and -not $missing -and -not $delDirs.Count -and -not $delUnknown) { $undo = $(if ($keptDel.Count -eq 1) { ' A copy is kept, so you can put it back.' } else { ' Copies are kept, so you can put them back.' }) }
+    elseif ($keptDel.Count) { $undo = " Copies are kept only of $(Join-Names $keptDel)." }
+    else { $undo = ' No copy is kept, so I can''t put it back.' }
+  } elseif ($isUndo) {
+    $undo = $(if ($undoFiles.Count -and -not @($undoFiles | Where-Object { -not $kept.Contains($_) }).Count) { ' A copy of how it is now is kept.' } else { ' No copy of how it is now is kept, so I can''t put it back.' })
+  } elseif ($changes -and $kept.Count) { $undo = ' A copy of the old version is kept.' }
+  Send-Verdict ('BotBoard: ' + (($reasons | Select-Object -Unique) -join ' ') + $undo + ' OK?')
+}
+catch {
+  if (-not $inBoard) { exit 0 }   # not a Bot Board project (or unreadable input): stay out of the way
+  $msg = $_.Exception.Message
+  try {
+    $out = @{ hookSpecificOutput = @{ hookEventName = 'PreToolUse'; permissionDecision = 'ask'; permissionDecisionReason = "BotBoard: my safety check hit a problem ($msg), so I'm asking instead. OK to go on?" } }
+    [Console]::Out.Write(($out | ConvertTo-Json -Compress -Depth 5))
+  } catch {}
+  Write-Log "guard error (asked): $msg"
+  exit 0
+}

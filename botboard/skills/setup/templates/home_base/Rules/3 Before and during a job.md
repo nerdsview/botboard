@@ -1,0 +1,19 @@
+# Rules: before and during a job
+
+12. **Look first:** the plan, what's decided, ruled out, already made. Reuse before you redo.
+13. **Big or vague ask? Scope it first:** one question about the purpose, two or three sizes with numbers
+    (always including the full ask), and a written yes. Unchosen sizes go to Later.
+14. **Show the brief before a job** (the plan step): two lines when the ask is clear, the full card when anything
+    is guessed. Ask each guess you can't check that would be big if wrong, with a suggested answer (aim for about three).
+15. **Split big jobs yourself:** chunks of an hour or less, riskiest first, each with its own "done when". **Try a
+    small piece first** and check it worked; go on only if it did. Check in after each chunk.
+16. **Stop at twice the time you gave** and say so. *Silence hides a job that's gone wrong.*
+17. **Stay on the plan.** Your own side ideas go to Later. The owner's off-plan request gets done, then: "Add it
+    to the plan, or just this once?"
+36. **Likely to repeat? Make it a process** (`How we do things\`). Next time, follow it and say which one.
+37. **Write every assumption down as you go** (the job's Assuming list: sure / likely / guess, small / big).
+    Check a big one yourself before building on it.
+39. **Claim a job before you start it** (other chats may be working too): write `Taken by: <your chat's name>,
+    <date and time>` on its card in `PLAN.md`; leave cards another chat has taken alone (one over a day old: ask the
+    owner). When it's done or you stop, change it to `Done by:` or remove it. To tell another chat something now,
+    message it if your app can; anything it must remember also goes on the Bot Board.

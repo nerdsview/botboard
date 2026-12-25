@@ -1,0 +1,69 @@
+# BotBoard on/off switch, version 1 (audit item 11, 12-21). The add-on is switched on for one project at a time, so
+# chats in every other folder run at full speed: each add-on step costs about a second.
+#   turn_on_v1.ps1 -Project "<folder>"          on for this project (safe to repeat; also after moving to another computer)
+#   turn_on_v1.ps1 -Project "<folder>" -Off     off for this project. The Bot Board folder and everything in it stay.
+#   turn_on_v1.ps1 -List                        the projects it is on for
+# It changes one file, <project>\.claude\settings.local.json (the project's own, this computer only), keeps everything
+# else in it, and keeps a copy of how it was. PowerShell 5.1; ASCII-only.
+param([string]$Project, [switch]$Off, [switch]$List)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'nv_common.ps1')
+$utf8 = New-Object Text.UTF8Encoding $false
+$nvHome = Get-NvHome
+$listFile = Join-Path $nvHome 'projects.txt'
+function Read-List { if (Test-Path -LiteralPath $listFile) { return @([IO.File]::ReadAllLines($listFile, [Text.Encoding]::UTF8) | Where-Object { $_.Trim() }) } else { return @() } }
+function Set-Prop($o, [string]$n, $v) { if ($o.PSObject.Properties[$n]) { $o.$n = $v } else { $o | Add-Member -NotePropertyName $n -NotePropertyValue $v } }
+
+if ($List) { $l = @(Read-List); if ($l.Count) { $l } else { 'BotBoard is not on for any project yet.' }; exit 0 }
+try {
+  if (-not $Project) { throw 'say which folder: -Project "<folder>"' }
+  if (-not (Test-Path -LiteralPath $Project -PathType Container)) { throw "there is no folder $Project" }
+  $Project = (Get-Item -LiteralPath $Project -Force).FullName
+  if ($Project.Length -gt 3) { $Project = $Project.TrimEnd('\') }
+
+  # Where the add-on is: the folder with the marketplace file, above this script, or the installed place.
+  $addon = $null
+  foreach ($c in @((Split-Path (Split-Path $PSScriptRoot -Parent) -Parent), (Join-Path $nvHome 'addon'))) {
+    if (-not $addon -and (Test-Path -LiteralPath (Join-Path $c '.claude-plugin\marketplace.json'))) { $addon = $c }
+  }
+  if (-not $addon) { throw "the add-on's folder isn't there ($(Join-Path $nvHome 'addon')); install BotBoard again" }
+  $market = [string]((Get-Content -LiteralPath (Join-Path $addon '.claude-plugin\marketplace.json') -Raw -Encoding UTF8 | ConvertFrom-Json).name)
+  $id = "nerdsview@$market"
+  # A copy Claude fetched from GitHub itself (it holds .git) is already known to Claude by its web address. Writing its folder
+  # here would replace that address and stop its updates (seen 12-23), so then only the on switch is written.
+  $fetched = Test-Path -LiteralPath (Join-Path $addon '.git')
+
+  $dir = Join-Path $Project '.claude'; $file = Join-Path $dir 'settings.local.json'
+  $s = New-Object PSObject; $before = ''
+  if (Test-Path -LiteralPath $file) {
+    $before = [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8)
+    if ($before.Trim()) { try { $s = $before | ConvertFrom-Json } catch { throw "this project's settings file can't be read, so nothing was changed: $file" } }
+    if (-not ($s -is [Management.Automation.PSCustomObject])) { throw "this project's settings file isn't what I expect, so nothing was changed: $file" }
+  } elseif ($Off) { "BotBoard was not on for $Project."; exit 0 }
+
+  if (-not $s.enabledPlugins) { Set-Prop $s 'enabledPlugins' (New-Object PSObject) }
+  Set-Prop $s.enabledPlugins $id (-not $Off)
+  if (-not $s.extraKnownMarketplaces) { Set-Prop $s 'extraKnownMarketplaces' (New-Object PSObject) }
+  if ($Off -or $fetched) { $s.extraKnownMarketplaces.PSObject.Properties.Remove($market) }
+  else { Set-Prop $s.extraKnownMarketplaces $market ([pscustomobject]@{ source = [pscustomobject]@{ source = 'directory'; path = $addon } }) }
+  $after = $s | ConvertTo-Json -Depth 50
+  if ($after -ne $before) {
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    if ($before) { [IO.File]::WriteAllText("$file.before_botboard", $before, $utf8) }
+    [IO.File]::WriteAllText($file, $after, $utf8)
+  }
+  $chk = [IO.File]::ReadAllText($file, [Text.Encoding]::UTF8) | ConvertFrom-Json
+  if ([bool]$chk.enabledPlugins.$id -eq [bool]$Off) { throw "the change didn't stick in $file" }
+
+  # The list of projects, for updates and for removing the add-on.
+  New-Item -ItemType Directory -Force -Path $nvHome | Out-Null
+  $l = @(Read-List | Where-Object { $_ -ine $Project }); if (-not $Off) { $l += $Project }
+  [IO.File]::WriteAllText($listFile, $(if ($l.Count) { ($l -join "`r`n") + "`r`n" } else { '' }), $utf8)
+
+  if ($Off) { "BotBoard is off for $Project, from the next chat there. Its Bot Board folder and files are still there." }
+  else {
+    "BotBoard is on for $Project, from the next chat opened in that folder."
+    "Setup steps to follow now: $(Join-Path (Split-Path $PSScriptRoot -Parent) 'skills\setup\SKILL.md')"
+  }
+} catch { "PROBLEM: $($_.Exception.Message)"; exit 1 }
+exit 0
