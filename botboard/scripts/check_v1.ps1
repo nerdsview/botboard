@@ -23,7 +23,12 @@ else { Say 'OK' "BotBoard$(if ($ver) { " $ver" }) is installed." }
 $cfgDir = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME '.claude' }
 $us = Read-Json (Join-Path $cfgDir 'settings.json'); $small = $null
 if ($us -and $us.enabledPlugins) { foreach ($q in $us.enabledPlugins.PSObject.Properties) { if ($q.Name -like 'botboard-setup@*') { $small = [bool]$q.Value } } }
-if ($small -eq $true) { Say 'OK' 'Every Claude chat knows "Set up my project" and "Check my setup".' }
+# Claude keeps its own copy of the small part: an update that skips it leaves an older one there (found 12-25).
+$have = ''; $want = ''
+$ip = Read-Json (Join-Path $cfgDir 'plugins\installed_plugins.json'); if ($ip -and $ip.plugins) { foreach ($q in $ip.plugins.PSObject.Properties) { if ($q.Name -eq 'botboard-setup@botboard-local') { $have = [string](@($q.Value)[0].version) } } }
+$sj = Read-Json (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'botboard-setup\.claude-plugin\plugin.json'); if ($sj) { $want = [string]$sj.version }
+if ($small -eq $true -and $have -and $want -and $have -ne $want) { Say 'FIX' "The small part that works in every chat is still version $have, not $want -> run: claude plugin marketplace update botboard-local; claude plugin update botboard-setup@botboard-local" }
+elseif ($small -eq $true) { Say 'OK' 'Every Claude chat knows "Set up my project" and "Check my setup".' }
 else { Say 'FIX' 'New chats may not know "Set up my project" -> run: claude plugin install botboard-setup@botboard-local' }
 
 # 2. This folder.

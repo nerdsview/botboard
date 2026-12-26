@@ -10,7 +10,7 @@ each step. So never install or enable `nerdsview` yourself.
 ## Installing or updating
 
 **On a Mac (or Linux)?** Check first. BotBoard's own steps are Windows programs, so stop before downloading or installing anything and say:
-"BotBoard works on Windows PCs for now. A Mac version is being worked on. I haven't installed anything."
+"BotBoard works on Windows PCs for now. A Mac version is planned. I haven't installed anything."
 
 1. **Put the add-on in its place:** `<Documents>\BotBoard\addon`, with this file directly in `addon`, not one folder deeper.
    `<Documents>` is the person's real Documents folder: `[Environment]::GetFolderPath('MyDocuments')` in PowerShell gives it (often
@@ -40,10 +40,12 @@ each step. So never install or enable `nerdsview` yourself.
    - `claude plugin marketplace add "<Documents>\BotBoard\addon"`
      - If it says `botboard-local` already exists: `claude plugin marketplace update botboard-local`.
    - `claude plugin install botboard-setup@botboard-local`
-     - If it says already installed: that's fine. Projects run the add-on straight from `addon`, so step 1 updated them.
+     - If it says already installed, this is an update: `claude plugin marketplace update botboard-local`, then
+       `claude plugin update botboard-setup@botboard-local`. (Projects run the full add-on straight from `addon`, so step 1 updated them.)
    - If `claude plugin marketplace list` shows `botboard-local` coming from GitHub, Claude fetches BotBoard by itself: skip
      step 1, run `claude plugin marketplace update botboard-local`, then `claude plugin update botboard-setup@botboard-local`.
-4. **Check:** `claude plugin list` shows `botboard-setup@botboard-local` and it is not disabled. If it is disabled:
+4. **Check:** `claude plugin list` shows `botboard-setup@botboard-local`, with the version that
+   `<addon>\botboard-setup\.claude-plugin\plugin.json` gives, and it is not disabled. If it is disabled:
    `claude plugin enable botboard-setup@botboard-local`.
    - **Fallback** (step 2 or 3 failed): say "One step needs you. Type these two lines into this chat, one at a
      time:" and give `/plugin marketplace add "<the addon path>"` and `/plugin install botboard-setup@botboard-local`,
