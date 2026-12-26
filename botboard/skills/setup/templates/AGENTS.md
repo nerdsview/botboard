@@ -10,6 +10,8 @@ This project keeps everything in `BotBoard\`: it is the **one source of truth**.
   `BotBoard\PLAN.md`, and leave cards another chat has taken alone. Mark it `Done by:` (or remove it) when you stop.
 - **Find old work** before starting: `powershell -NoProfile -ExecutionPolicy Bypass -File BotBoard\tools\find_v1.ps1 -Project . -Words "<key words>"`
   (or read `BotBoard\INDEX.md`). Read only the entries it lists.
+- **Looking something up outside the project?** `BotBoard\SOURCES.md` first: what was already looked up, and which outside sources to
+  start with (never one marked `don't use`). Then add what you relied on: fact, link, date. A useful new source goes in as `suggested`.
 - **Project knowledge goes only in `BotBoard\`**, never in your own memory: decisions in `DECISIONS.md` (after
   the owner's yes), the owner's rules on the **Always** list in `PLAN.md` (read and follow it in every chat), lessons and
   corrections in `LESSONS.md`, things you made in `MADE.md`, each with 1-3 tags from

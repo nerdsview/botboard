@@ -11,33 +11,40 @@ you have a copy of, on your own computer rather than a work or school one.
 
 ## Install (about 2 minutes)
 
-1. Open the **Claude desktop app**, go to the **Code** tab and start a chat in any folder.
+1. Open the **Claude desktop app**, go to the **Code** tab and start a chat **in your project's folder**. Starting something new?
+   Make an empty folder for it and start the chat there.
 2. **Copy this line, paste it into the chat and press Enter:**
 
    ```
    Install BotBoard: download https://github.com/nerdsview/botboard/releases/latest/download/BotBoard_addon.zip to my Downloads folder, unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it.
    ```
 
-3. Click **Allow** when Claude asks. When it says it's done, start a new chat in your project's folder and say:
-   **Set up my project.**
+3. Click **Allow** when Claude asks. Once it's installed, it asks to set up your project in that folder: say **yes** and answer a
+   few short questions.
+4. When it says it's done, open a **new chat in the same folder** and get going.
+
+For another project later, open a chat in its folder and say: **Set up my project.**
 
 Want Claude to look before it installs? Paste this first: `Read the files at https://github.com/nerdsview/botboard and tell me in
 plain words what BotBoard would do on my computer.`
 
 ## What it puts on your computer
 
-- The add-on, in `Documents\BotBoard\addon`. It is on only in projects you set up.
+- The add-on itself, in `Documents\BotBoard\addon`, like any installed program. Your projects stay in their own folders, and it is
+  on only in the ones you set up.
 - A `BotBoard` folder in each project you set up: plain text pages you can open and read, your saved chats (Claude's, and
   Codex's from the same folder), and copies of files from before they were changed.
 - Three small files in each project you set up: `AGENTS.md` and `CLAUDE.md`, which tell every AI to use the Bot Board, and
   `.claude\settings.local.json`, which switches the add-on on there.
 - `About you.md`, in `Documents\BotBoard`: how you like to work. It asks before writing it.
-- Weekly copies of those projects, in `Documents\BotBoard backups`. If your Documents folder is in OneDrive, these sync there too.
+- Backups of those projects, in `Documents\BotBoard backups`: one on each day you use it, and one before a long chat is condensed. It
+  keeps one a day for a week and one a week for a month. If your Documents folder is in OneDrive, these sync there too.
 
 It works through small PowerShell scripts that run when a chat starts, when you send a message, before Claude changes a
 file or runs a command, and when a chat ends. They're all here to read, in [`botboard/scripts`](botboard/scripts).
 
-**Privacy:** BotBoard itself sends nothing anywhere. Your chats still go to Claude to be answered, the same as without it. A saved
+**Privacy:** BotBoard itself sends nothing anywhere. Only when you ask if there's a newer version does it look at its public download
+page. Your chats still go to Claude to be answered, the same as without it. A saved
 chat keeps everything that chat read, passwords too, so take care when you share or sync a project folder. If you use Git, BotBoard
 leaves the saved chats out.
 
@@ -49,8 +56,11 @@ clicks or typing in a web browser.
 - **"Catch me up."**
 - **"Did we already try this?"** It searches your saved chats, decisions and dropped ideas.
 - **"Leave a note for the next chat."**
+- **"Use this website as a source."** Every chat then looks things up in the same places, and writes down what it found.
+- **"What's waiting for me?"** and **"This week."**
 - **"Make that a rule from now on."**
 - **"Put it back."** It undoes a change it made to a file.
+- **"Check my setup."** It finds what isn't working and fixes what it can.
 
 More in [START_HERE.md](START_HERE.md). Stuck? Write to us at [nerdsview.com/contact](https://nerdsview.com/contact/).
 

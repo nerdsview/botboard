@@ -1,7 +1,8 @@
 # NerdsView start-of-chat step, version 1 (chunk 1).
 # If the project has a Bot Board, hand the start page to the AI. Otherwise, point to setup.
 # PowerShell only; no Python or Node. Never fails the chat: any error -> exit 0 with nothing.
-param([string]$Project)   # by hand (setup check 6): -Project <folder>, so it never waits on input (live test 12-20)
+param([string]$Project, [switch]$Check)   # by hand (setup check 6): -Project <folder>, so it never waits on input (live test 12-20)
+# -Check ("Check my setup"): show the note only; write nothing, start nothing.
 $ErrorActionPreference = 'SilentlyContinue'
 try {
   $raw = if ($Project) { (@{ cwd = $Project } | ConvertTo-Json -Compress) } else { (New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object Text.UTF8Encoding $false))).ReadToEnd() }
@@ -12,17 +13,17 @@ try {
   if ($Project) { $env:CLAUDE_PROJECT_DIR = $null }   # by hand: the folder that was asked for, nothing else
   $cwd = Find-NvProject $opened   # the project folder, also when the chat was opened in one of its subfolders
   if (-not $cwd) { $cwd = $opened }
-  $src = if ($in -and $in.source) { [string]$in.source } else { 'startup' }
+  $src = if ($Check) { 'resume' } elseif ($in -and $in.source) { [string]$in.source } else { 'startup' }
   $page = Join-Path $cwd 'BotBoard\START_PAGE.md'
   if (Test-Path -LiteralPath $page) {
-    $text = [System.IO.File]::ReadAllText($page, [System.Text.Encoding]::UTF8)
+    $text = ''; try { $text = (Read-NvText $page) } catch { $text = '(The start page could not be read just now: another program has it locked. Read it, and BotBoard\PLAN.md, before you do anything else.)' }
     # Claude cuts an add-on's start note over 10,000 characters down to its first 2 KB (audit 12-21: a chat lost its
     # rules and the owner's preferences that way). So the note is built from parts, most important first, and the long
     # ones are shortened, with a pointer to the rest, to stay under 9,000 bytes.
     # Saved chats and file copies can hold anything a chat has read, passwords too: Git leaves them out (review 12-24).
     try {
       $gi = Join-Path $cwd 'BotBoard\.gitignore'
-      if (-not (Test-Path -LiteralPath $gi)) { [IO.File]::WriteAllText($gi, "# Made by BotBoard. Saved chats and copies can hold private things, so Git leaves them out.`nsaved_chats/`ncopies/`nreviews/`nguard_log.txt`nINDEX.md`n", (New-Object Text.UTF8Encoding $false)) }
+      if (-not $Check -and -not (Test-Path -LiteralPath $gi)) { [IO.File]::WriteAllText($gi, "# Made by BotBoard. Saved chats and copies can hold private things, so Git leaves them out.`nsaved_chats/`ncopies/`nreviews/`nguard_log.txt`nINDEX.md`n", (New-Object Text.UTF8Encoding $false)) }
     } catch {}
     $limit = 9000
     $parts = New-Object System.Collections.Generic.List[object]
@@ -33,21 +34,19 @@ try {
     $rules = Get-RuleList (Join-Path $cwd 'BotBoard\PLAN.md')
     if ($rules.Count) { Add-Part 30 ("## The owner's rules (the Always list in BotBoard\PLAN.md)`n`nThey apply to everything you do here, small jobs too. Check what you made against them before you say it's done.`n`n" + ($rules -join "`n")) (Join-Path $cwd 'BotBoard\PLAN.md') 2200 }
     $msg = 'BotBoard: loaded.'
-    # Weekly backup: report the last result; start one in the background if due (never slows the chat).
+    # Daily backup: report the last result; start one in the background if due (never slows the chat).
     $bs = Join-Path $cwd 'BotBoard\backup_status.json'
-    $due = $true; $bline = 'Backup: none yet.'
+    $due = Test-BackupDue (Join-Path $cwd 'BotBoard'); $bline = 'Backup: none yet.'; $ago = 0; $b = $null
     if (Test-Path -LiteralPath $bs) {
       try {
         $b = Get-Content -LiteralPath $bs -Raw -Encoding UTF8 | ConvertFrom-Json
-        $age = ((Get-Date) - [datetime]$b.when).TotalDays
         # A failed one is tried again once a day, not at every chat (audit 12-21: a full drive would be filled again and again).
-        $due = if ($b.ok) { $age -ge 7 } else { $age -ge 0.8 }
-        $bline = if ($b.ok) { "Backup: $($b.message) ($([int]$age) days ago)." } else { "Backup: $($b.message). Say this first, in one line, and offer to fix it (BotBoard\nerdsview_settings.json: backup_folder = another place, backup_keep = how many to keep; then run backup_v1.ps1 -Project `"$cwd`" -Force from $PSScriptRoot)." }
+        $ago = ((Get-Date).Date - ([datetime]$b.when).Date).Days
+        $bline = if ($b.ok) { "Backup: $($b.message) ($(if ($ago -le 0) { 'today' } elseif ($ago -eq 1) { 'yesterday' } else { "$ago days ago" }))." } else { "Backup: $($b.message). Say this first, in one line, and offer to fix it (BotBoard\nerdsview_settings.json: backup_folder = another place, backup_keep = how many to keep; then run backup_v1.ps1 -Project `"$cwd`" -Force from $PSScriptRoot)." }
       } catch {}
     }
-    if ($due) {
-      $bk = Join-Path $PSScriptRoot 'backup_v1.ps1'
-      Start-Process -FilePath 'powershell' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$bk`"", '-Project', "`"$cwd`"")
+    if ($due -and -not $Check) {
+      Start-NvBackup $cwd 'daily'
       $bline += ' A new backup is running in the background.'
     }
     Add-Part 50 $bline
@@ -61,7 +60,7 @@ try {
       $cuf = Join-Path $bb 'CATCH_UP.md'
       if (Test-Path -LiteralPath $cuf) {
         $inNote = $false
-        foreach ($l in [IO.File]::ReadAllLines($cuf, [Text.Encoding]::UTF8)) {
+        foreach ($l in (Read-NvLines $cuf)) {
           if ($l -match '^## (?!\{)') { if ($inNote) { break }; $inNote = $true; continue }
           if ($l -match '^## \{') { if ($inNote) { break }; continue }
           if ($inNote -and $l -match '^\s*-\s*\*\*Done:\*\*\s*(.+)$') { $lastS = & $cut $Matches[1] 90 }
@@ -71,28 +70,49 @@ try {
       # The plan's next unticked part beats the note's "Open".
       $pf = Join-Path $bb 'PLAN.md'
       if (Test-Path -LiteralPath $pf) {
-        $pl = [IO.File]::ReadAllLines($pf, [Text.Encoding]::UTF8); $ja = -1
+        $pl = (Read-NvLines $pf); $ja = -1
         for ($i = 0; $i -lt $pl.Length; $i++) { if ($pl[$i] -match '^### Job: ') { $ja = $i } }
         if ($ja -ge 0) { for ($i = $ja + 1; $i -lt $pl.Length; $i++) { if ($pl[$i] -match '^#{2,3} ') { break }; if ($pl[$i] -match '^\s*[-*]\s*\[ \]\s*(.+)$') { $nextS = & $cut $Matches[1] 90; break } } }
       }
-      $bshort = if ($bline -match '^Backup: none yet') { 'none yet' } elseif ($bline -match 'Say this first') { 'FAILED' } else { 'fine' }
+      $bshort = if ($bline -match '^Backup: none yet') { 'none yet' } elseif ($bline -match 'Say this first') { 'FAILED' } elseif ($b.partial) { "$($b.skipped) files left out" } elseif ($ago -gt (Get-BackupEvery $bb) + 1) { "$ago days old$(if ($due) { ', a new one is running' })" } else { 'fine' }
       $dot = { param($x) if ($x.EndsWith('...')) { $x } else { "$x." } }   # no "lists...." (bench 12-20)
       $first = "**$(Split-Path $cwd -Leaf).** Last: $(& $dot $(if ($lastS) { $lastS } else { 'nothing yet' })) Next: $(& $dot $(if ($nextS) { $nextS } else { 'not set' })) Backup: $bshort."
       $due = New-Object System.Collections.Generic.List[string]
       $ff = Join-Path $bb 'FOLLOW_UPS.md'
       if (Test-Path -LiteralPath $ff) {
         $today = (Get-Date).Date
-        foreach ($l in [IO.File]::ReadAllLines($ff, [Text.Encoding]::UTF8)) {
+        foreach ($l in (Read-NvLines $ff)) {
           if ($l -match '^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|') {
-            $dd = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd', $null)
+            $dd = [datetime]::MinValue; if (-not [datetime]::TryParseExact($Matches[1], 'yyyy-MM-dd', $null, 'None', [ref]$dd)) { continue }   # a mistyped date
             if ($dd -le $today -and $Matches[4] -notmatch '(?i)done|dropped') { $due.Add("$($Matches[2])$(if ($dd -lt $today) { " (due $($Matches[1]))" })") }
           }
         }
       }
       if ($due.Count) { $first += " Due: " + (($due | Select-Object -First 3) -join '; ') + $(if ($due.Count -gt 3) { " (+$($due.Count - 3) more)" } else { '' }) + '.' }
+      # What the chats need from the owner (12-25). Shown only when something is waiting.
+      # Each block on its own: a page that is damaged or locked must not take the whole first line with it (review 12-25).
+      $wait = @(); try { $wait = @(Get-WaitingList $bb) } catch {}
+      if ($wait.Count) {
+        $first += " Waiting for you: $($wait.Count)."
+        Add-Part 24 ("Waiting for the owner (BotBoard\WAITING.md; they can say `"What's waiting for me?`"): " + (($wait | Select-Object -First 5 | ForEach-Object { $q1 = "$($_.What)$(if ($_.Suggest) { " (suggested: $($_.Suggest))" })"; if ($q1.Length -gt 180) { $q1.Substring(0, 177) + '...' } else { $q1 } }) -join '; ') + $(if ($wait.Count -gt 5) { "; and $($wait.Count - 5) more" }) + '. If this chat gets an answer, mark that row answered.')
+      }
+      # The week's summary: offered once a week, never pushed. The first visit sets the clock.
+      if ($src -eq 'startup' -or $src -eq 'clear') { try {
+        $wf = Join-Path $bb 'week_status.json'; $wu = New-Object Text.UTF8Encoding $false
+        if (-not (Test-Path -LiteralPath $wf)) { [IO.File]::WriteAllText($wf, ([ordered]@{ offered = (Get-Date -Format 's') } | ConvertTo-Json), $wu) }
+        else {
+          $ws = $null; $wl = $null
+          try { $ws = Read-NvText $wf | ConvertFrom-Json; $wl = @($ws.offered, $ws.shown | Where-Object { $_ } | ForEach-Object { [datetime]$_ } | Sort-Object)[-1] } catch { $ws = $null; $wl = $null }   # damaged: written new below
+          if (-not $wl -or ((Get-Date) - $wl).TotalDays -ge 7) {
+            $first += ' Say "This week" for a short summary.'
+            [IO.File]::WriteAllText($wf, ([ordered]@{ offered = (Get-Date -Format 's'); shown = $ws.shown } | ConvertTo-Json), $wu)
+          }
+        }
+      } catch {} }
       # Chunk 11: the monthly check. First visit sets the clock; at 30+ days it runs in the background.
       $tsf = Join-Path $bb 'tidy_status.json'
-      if (-not (Test-Path -LiteralPath $tsf)) {
+      try {
+      if ($Check) { } elseif (-not (Test-Path -LiteralPath $tsf)) {
         [IO.File]::WriteAllText($tsf, ([ordered]@{ when = (Get-Date).ToString('s'); ok = $true; flags = 0; message = 'first check in 30 days' } | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
       } else {
         $ts = Get-Content -LiteralPath $tsf -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -103,6 +123,7 @@ try {
           Start-Process -FilePath 'powershell' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'tidy_v1.ps1')`"", '-Project', "`"$cwd`"")
         }
       }
+      } catch {}
       Add-Part 20 "First line of your first reply (start-page rule 1), as is unless you know it's wrong:`n$first"
       if ($src -eq 'startup' -or $src -eq 'clear') {
         $flf = Get-FirstLineFile ([string]$in.session_id)
@@ -111,7 +132,13 @@ try {
     } catch {}
 
     # D37: a chat that was just condensed is often a broad one.
-    if ($src -eq 'compact') { Add-Part 25 "This chat was just condensed. If it now spans more than one big topic, suggest a dedicated chat for one of them (once; start-page rule)." }
+    if ($src -eq 'compact') {
+      Add-Part 25 "This chat was just condensed. If it now spans more than one big topic, suggest a dedicated chat for one of them (once; start-page rule)."
+      # Nothing is lost: the whole chat was saved just before (12-25). Say where, so it isn't worked out or asked again.
+      $c8 = ([string]$in.session_id) -replace '[^A-Za-z0-9-]', ''; if ($c8.Length -gt 8) { $c8 = $c8.Substring(0, 8) }
+      $cf = if ($c8) { Get-ChildItem -LiteralPath (Join-Path $cwd 'BotBoard\saved_chats') -Filter "claude_*_$c8.jsonl" | Select-Object -First 1 }
+      if ($cf) { Add-Part 23 "Everything said before is saved word for word: BotBoard\saved_chats\$($cf.BaseName).md (a new copy can take a minute to appear). Unsure of something from earlier, or about to ask the owner again? Search there first (the search step below). No catch-up note from this chat yet? Write one now." }
+    }
 
     # D36: plain facts the first line may show, so the owner sees what the Bot Board holds.
     try {
@@ -131,13 +158,29 @@ try {
     # About you (D27 fix 2): shared by all the owner's projects, in Documents\BotBoard.
     $about = Join-Path $(if ($env:NERDSVIEW_HOME) { $env:NERDSVIEW_HOME } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'BotBoard' }) 'About you.md'
     if (Test-Path -LiteralPath $about) {
-      $at = [System.IO.File]::ReadAllText($about, [System.Text.Encoding]::UTF8)
+      $at = (Read-NvText $about)
       $aw = ($at -split '\s+' | Where-Object { $_ }).Count
       Add-Part 60 ("## About the owner (all projects; $about)`n`n" + $at) $about 99999
       if ($aw -gt 400) { Add-Part 61 "(About you.md is $aw words, over its 400-word cap. Offer once to merge or trim it.)" }
     } else {
       Add-Part 60 "No About you.md yet ($about). Create it when the owner states how they like to work in general."
     }
+
+    # Outside sources (12-25): every chat looks things up in the same places.
+    $srcs = $null; try { $srcs = Get-SourceList (Join-Path $cwd 'BotBoard') } catch { Add-Part 55 'BotBoard\SOURCES.md could not be read just now (open in another program?). Read it before you look something up.' }
+    if ($srcs.Use.Count -or $srcs.Not.Count) {
+      # Up to about 800 bytes of them; a longer list is a click away and isn't worth reading in every chat.
+      $sl = @(); $used = 0
+      foreach ($q in $srcs.Use) { $q1 = if ($q.Line.Length -gt 200) { $q.Line.Substring(0, 197) + '...' } else { $q.Line }; $used += [Text.Encoding]::UTF8.GetByteCount($q1); if ($used -gt 800 -and $sl.Count) { break }; $sl += $q1 }
+      $sm = $srcs.Use.Count - $sl.Count
+      Add-Part 55 ("## Outside sources (BotBoard\SOURCES.md)`n`nLooking something up outside the project? First check it wasn't looked up already (search step), then start with these.`n`n" + ($sl -join "`n") + $(if ($sm -gt 0) { "`n- and $sm more in SOURCES.md: open it before you look something up" }) + $(if ($srcs.Not.Count) { $nl = $srcs.Not -join ', '; "`nDon't use: $(if ($nl.Length -gt 300) { $nl.Substring(0, 297) + '...' } else { $nl })." }))
+    }
+    # One-time unlocks the owner gave (12-25): what chats can do here without asking them to do it.
+    $ul = @(); try { foreach ($r in (Get-TableRows (Join-Path $cwd 'BotBoard\How we do things\What chats can do here.md') '^# ')) { if ($r[0]) { $ul += "$($r[0])$(if ($r.Count -ge 3 -and $r[2]) { " (LIMIT: $($r[2]))" })" } } } catch {}
+    if ($ul.Count) { Add-Part 66 "The owner set these up so chats can do them (BotBoard\How we do things\What chats can do here.md). Do them yourself instead of handing them over: $(($ul | Select-Object -First 8) -join '; ')$(if ($ul.Count -gt 8) { "; and $($ul.Count - 8) more there" }). Keep to each limit; risky steps still ask." }
+
+    # Boards set up before 12-25 don't have this rule on their start page yet.
+    if ($text -notmatch 'Do it yourself if you can') { Add-Part 41 "Do it yourself if you can: before handing the owner a step, try it with what you have. Leave them only what truly needs them (a sign-in, a password, a payment, a choice), and offer the one-time step that would let chats do it from then on; once done, note it in BotBoard\How we do things\What chats can do here.md. Risky steps still ask." }
 
     # Search (chunk 6): give the AI the exact command, and refresh the index in the background.
     $find = Join-Path $PSScriptRoot 'find_v1.ps1'
@@ -149,10 +192,16 @@ try {
       $sv = Join-Path $PSScriptRoot 'save_v2.ps1'
       $me = if ($in.session_id) { ([string]$in.session_id) -replace '[^A-Za-z0-9-]', '' } else { 'none' }
       Start-Process -FilePath 'powershell' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$sv`"", '-ImportCodex', '-CatchUp', '-Current', $me, '-Project', "`"$cwd`"")
+      # A board made by an older BotBoard gets the pages added since (12-25). Only missing ones; nothing is replaced.
+      $hb = Join-Path (Split-Path $PSScriptRoot -Parent) 'skills\setup\templates\home_base'
+      foreach ($np in @('WAITING.md', 'How we do things\What chats can do here.md')) {
+        $n1 = Join-Path $hb $np; $n2 = Join-Path (Join-Path $cwd 'BotBoard') $np
+        if ((Test-Path -LiteralPath $n1) -and -not (Test-Path -LiteralPath $n2)) { New-Item -ItemType Directory -Force -Path (Split-Path $n2 -Parent) | Out-Null; Copy-Item -LiteralPath $n1 -Destination $n2 }
+      }
       # D33: keep a copy of the tools inside the base, so Codex and others can search and save too.
       $td = Join-Path $cwd 'BotBoard\tools'
       New-Item -ItemType Directory -Force -Path $td | Out-Null
-      foreach ($tn in @('find_v1.ps1', 'save_v2.ps1', 'nv_common.ps1', 'score_card.ps1', 'progress.ps1', 'review_packet.ps1', 'tidy_v1.ps1', 'retire_v1.ps1')) {
+      foreach ($tn in @('find_v1.ps1', 'save_v2.ps1', 'nv_common.ps1', 'score_card.ps1', 'progress.ps1', 'review_packet.ps1', 'tidy_v1.ps1', 'retire_v1.ps1', 'week_v1.ps1')) {
         $s1 = Join-Path $PSScriptRoot $tn; $d1 = Join-Path $td $tn
         if ((Test-Path -LiteralPath $s1) -and (-not (Test-Path -LiteralPath $d1) -or (Get-FileHash -LiteralPath $s1).Hash -ne (Get-FileHash -LiteralPath $d1).Hash)) {
           Copy-Item -LiteralPath $s1 -Destination $d1 -Force

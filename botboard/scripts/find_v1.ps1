@@ -88,6 +88,7 @@ Add-Src (Join-Path $base 'MADE.md') 'made' 1.3
 Add-Src (Join-Path $base 'PLAN.md') 'plan' 1.0
 Add-Src (Join-Path $base 'CATCH_UP.md') 'catch-up' 1.0
 Add-Src (Join-Path $base 'SOURCES.md') 'source' 1.0
+Add-Src (Join-Path $base 'WAITING.md') 'waiting' 1.0
 Add-Src (Join-Path $base 'PROJECT_WORDS.md') 'word' 1.0
 $about = Join-Path $(if ($env:NERDSVIEW_HOME) { $env:NERDSVIEW_HOME } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'BotBoard' }) 'About you.md'
 if (-not $Index) { Add-Src $about 'about you' 1.2 }

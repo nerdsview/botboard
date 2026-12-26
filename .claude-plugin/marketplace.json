@@ -13,7 +13,7 @@
                     {
                         "name":  "botboard-setup",
                         "source":  "./botboard-setup",
-                        "description":  "BotBoard 0.1 by NerdsView: say \"Set up my project\" to switch BotBoard on for a project. Does nothing in other chats."
+                        "description":  "BotBoard 0.1 by NerdsView: say \"Set up my project\" to switch BotBoard on for a project, or \"Check my setup\". Does nothing in other chats."
                     }
                 ]
 }

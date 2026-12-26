@@ -16,19 +16,25 @@ welcome email, if you got one) and say what you see. A screenshot helps.
 
 ## Install (about 2 minutes)
 
-1. Open the **Claude desktop app**, go to the **Code** tab, and start a chat (any folder).
+1. Open the **Claude desktop app**, go to the **Code** tab, and start a chat **in your project's folder**. Starting something
+   new? Make an empty folder for it and start the chat there.
 2. **Copy this line, paste it into the chat and press Enter:**
 
    > Install BotBoard: download https://github.com/nerdsview/botboard/releases/latest/download/BotBoard_addon.zip to my Downloads folder, unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it.
 
-3. Click **Allow** when Claude asks. When it says it's done, start a new chat.
+3. Click **Allow** when Claude asks. Once it's installed, it asks to set up your project in that folder: say **yes** and answer
+   a few short questions.
+4. When it says it's done, open a **new chat in the same folder** and get going. BotBoard is on from that chat.
+
+**Where things go:** `Documents\BotBoard` is the program itself, like any installed app. Your project stays in its own folder,
+and its Bot Board goes inside that.
 
 Already downloaded the zip yourself? Leave it in your Downloads folder and say: "Install BotBoard from the zip in my Downloads folder:
 unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it."
 
-## First use
+## Another project
 
-Open a chat in your project's folder and say: **Set up my project.** It asks a few short questions and builds your
+Open a chat in that project's folder and say: **Set up my project.** It asks a few short questions and builds a
 Bot Board inside that folder. After that, any new chat there starts from it. Say **Catch me up** any time.
 
 BotBoard is on only in the projects you set up. There it adds about a second to each message, command and file change; chats
@@ -39,12 +45,17 @@ the safety check and chat saving are off.
 - **To stop:** press the app's **Stop** button (or Esc), then say "Stop" and it tells you what's half-done.
 - **"Put it back"** undoes a change it made to a file.
 - **"Find ..."** searches everything the project has saved.
+- **"What's waiting for me?"** lists the questions your chats need you to answer, each with a suggested answer.
+- **"This week"** gives a short summary of what got done, what was decided and what's stuck.
+- **"Check my setup"** finds what isn't working and fixes what it can.
 
 **Tips:**
 - **"Did we already try this?"** It searches every saved chat (from any AI), your decisions and dropped ideas, and
   tells you what was tried, when, and how it went.
 - **"Make that a rule from now on."** It goes on your list of rules, and every new chat is handed that list.
 - **"Add that to lessons."** The mistake and its fix are written down; chats read lessons before similar work.
+- **"Use this website as a source."** It goes on your project's list of outside sources. When something needs looking up, every chat
+  starts with the same ones, and writes down what it found so it isn't looked up twice.
 - **"Make me a helper for X."** You get a job card (say, a Fact-checker) any chat can take on: "Be the Fact-checker."
 
 **Chats working together:**
@@ -57,7 +68,7 @@ the safety check and chat saving are off.
 
 ## Update or remove
 
-- **Update:** paste the same install line again.
+- **Update:** paste the same install line again. Not sure you need to? Ask "Is there a newer BotBoard?"
 - **Turn it off for one project:** say "Turn off BotBoard here." It also offers to take out the two pages it added to
   the project folder (`AGENTS.md` and `CLAUDE.md`), which tell every AI to use the Bot Board.
 - **Remove:** in a Code chat, say "Remove the BotBoard add-on." Your Bot Board folders, saved chats and backups stay.
@@ -65,15 +76,16 @@ the safety check and chat saving are off.
 ## Privacy
 
 BotBoard keeps its files on this computer: in your project folder, in `Documents\BotBoard` (how you like to work) and in
-`Documents\BotBoard backups` (weekly copies, which include your saved chats; the newest 8 are kept, and one is skipped, with a message, if the drive is nearly
-full).
+`Documents\BotBoard backups`. A backup is made on each day you use it, and before a long chat is condensed, with your saved chats in it.
+It keeps one a day for a week and one a week for a month, and skips one, with a message, if the drive is nearly full.
 If your Documents folder is in OneDrive, those copies sync to OneDrive too.
 
 **Saved chats can hold private things.** A saved chat keeps everything the chat read, so if Claude opened a file with a password in
 it, the password is in the saved chat. They're in your project's `BotBoard\saved_chats` folder: if the project folder syncs or you
 share it, they go along. If you use Git, BotBoard leaves them out. Codex chats from the same folder are saved too.
 
-BotBoard itself sends nothing anywhere. Your chats still go to Claude (or Codex) to be answered, the same as without BotBoard:
+BotBoard itself sends nothing anywhere. Only when you ask if there's a newer version does it look at its public download page, and
+it sends nothing about you or your project. Your chats still go to Claude (or Codex) to be answered, the same as without BotBoard:
 what a chat reads from your project, the AI company receives.
 
 ## Licence

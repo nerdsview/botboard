@@ -1,6 +1,6 @@
 ---
 name: botboard
-description: Starts BotBoard in a project. Use when the person says "Set up my project", "Set up BotBoard", "Turn on BotBoard here", "Turn off BotBoard here" or "Remove the BotBoard add-on". If this chat began with a "BotBoard found" note, BotBoard is already on here, so use the nerdsview setup skill for setup questions.
+description: Starts BotBoard in a project. Use when the person says "Set up my project", "Set up BotBoard", "Turn on BotBoard here", "Turn off BotBoard here" or "Remove the BotBoard add-on"; and, in any chat, "Check my setup", "Is BotBoard working?", "Fix BotBoard" or "Is there a newer BotBoard?". If this chat began with a "BotBoard found" note, BotBoard is already on here, so use BotBoard's own "setup" skill for setup questions (but this one for "Check my setup").
 ---
 
 # Start BotBoard in a project
@@ -17,13 +17,24 @@ If it says False: say "BotBoard's files are missing. Please install it again fro
 ## "Set up my project" or "Turn on BotBoard here"
 
 1. Ask, unless they already said: "Where's your project? This folder (<name>), another one, or a new one?"
-   For a new one, suggest `Documents\<name>` and create it after they confirm. Never a whole drive, the Documents
-   folder itself, or the add-on's own folder.
+   For a new one, suggest `Documents\<name>` and create it after they confirm. Never a whole drive, the Documents or
+   Desktop folder itself, or the add-on's own folder (`Documents\BotBoard`).
 2. Switch it on: `powershell -NoProfile -ExecutionPolicy Bypass -File "<addon>\botboard\scripts\turn_on_v1.ps1" -Project "<folder>"`.
    If it prints PROBLEM, say what it says in plain words and stop.
 3. Read `<addon>\botboard\skills\setup\SKILL.md` and follow it from section 0; section 1 is already answered.
 4. This chat started before BotBoard was on, so its safety check and chat saving are not running here yet. Do setup
-   only, and end with: "Open a new chat in this folder to start working. BotBoard is on from that chat."
+   only. Its summary (section 5) ends by asking for a new chat in this folder; add nothing after that.
+
+## "Check my setup" or "Is there a newer BotBoard?"
+
+1. Run `powershell -NoProfile -ExecutionPolicy Bypass -File "<addon>\botboard\scripts\check_v1.ps1" -Project "<this chat's folder>"`. Add
+   `-Online` only when they asked about a newer version: it looks at BotBoard's public download page and sends nothing about them.
+2. Each FIX line says what to do after its arrow. Do the ones you can, one at a time, then run the check again. Ask first before
+   turning BotBoard on in a folder, or changing a page of theirs. Never fix by deleting.
+3. Tell them in at most five short lines, no commands: what works, what you fixed, what is left for them and exactly how. All fine?
+   > **BotBoard is working here.** Your notes load in new chats, your chats are being saved, and the newest backup is from today and opens.
+4. Pass on a NOTE only if it matters to them. Never call something fixed until the second check says OK.
+5. A newer version is out: say so and offer to update now, with the install line the check printed.
 
 ## "Turn off BotBoard here"
 

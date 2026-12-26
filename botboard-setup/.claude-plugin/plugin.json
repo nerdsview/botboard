@@ -1,6 +1,6 @@
 {
     "name":  "botboard-setup",
-    "version":  "0.1.1",
-    "description":  "BotBoard 0.1 by NerdsView: say \"Set up my project\" to switch BotBoard on for a project. Does nothing in other chats.",
+    "version":  "0.1.3",
+    "description":  "BotBoard 0.1 by NerdsView: say \"Set up my project\" to switch BotBoard on for a project, or \"Check my setup\". Does nothing in other chats.",
     "license":  "PolyForm-Shield-1.0.0"
 }

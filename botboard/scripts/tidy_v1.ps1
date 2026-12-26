@@ -58,7 +58,7 @@ try {
   $old = @(Get-ChildItem -LiteralPath $cd -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d{8}$' -and ($now - [datetime]::ParseExact($_.Name, 'yyyyMMdd', $null)).TotalDays -gt 90 })
   if ($old.Count) {
     $mb = [math]::Round((($old | ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Recurse -File } | Measure-Object Length -Sum).Sum) / 1MB, 1)
-    $flags.Add("$($old.Count) days of kept copies are over 90 days old ($mb MB). Clear them? They are the only old versions of those files: backups hold the project as it was that week, not these copies.")
+    $flags.Add("$($old.Count) days of kept copies are over 90 days old ($mb MB). Clear them? They are the only old versions of those files: backups hold the project as it was on that day, not these copies.")
   }
   # 6b. Kept copies over 500 MB in all (D40).
   $allMb = [math]::Round(((Get-ChildItem -LiteralPath $cd -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum) / 1MB, 1)
@@ -73,7 +73,7 @@ try {
   $bs = Join-Path $bb 'backup_status.json'
   if (Test-Path -LiteralPath $bs) {
     $b = Get-Content -LiteralPath $bs -Raw -Encoding UTF8 | ConvertFrom-Json; $bage = ($now - [datetime]$b.when).TotalDays
-    if (-not $b.ok) { $flags.Add("UPKEEP: the last backup failed ($($b.message)).") } elseif ($bage -gt 14) { $flags.Add("UPKEEP: no backup for $([int]$bage) days.") }
+    if (-not $b.ok) { $flags.Add("UPKEEP: the last backup failed ($($b.message)).") } elseif ($bage -gt 7) { $flags.Add("UPKEEP: no backup for $([int]$bage) days.") }
     if ($b.ok -and $b.big) { $flags.Add("Backups are getting big: $($b.big). Keep fewer, or keep them on another drive?") }
   } else { $flags.Add('UPKEEP: no backup has run yet.') }
   $gl = @(Lines (Join-Path $bb 'guard_log.txt') | Where-Object { $_ -match '^(\d{4}-\d{2}-\d{2}) .*guard error' -and ($now - (DateIn $_)).TotalDays -le 30 })

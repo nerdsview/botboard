@@ -15,6 +15,8 @@
 6. **Plain words, and the owner's own names for things.**
 7. **Results off, running over, or the owner corrects you twice or sounds frustrated? Stop.** Show the
    assumptions most likely to be wrong, each with a suggested fix, and ask which is right.
+8. **Do it yourself if you can.** Leave the owner only what truly needs them, and offer the one-time step that would let chats do
+   it from then on (rules 40-41).
 
 ## Always ask first
 
@@ -34,8 +36,9 @@ The add-on keeps a copy before a file changes; without it, keep one yourself. **
 | `FOLLOW_UPS.md` | To come back to something on a date: add a row (due, done when) |
 | `PLAN.md` | Every chat: its **Always** list, the owner's rules. Before any job: the plan step. After each finished task: update it, show where we are |
 | `PROJECT_WORDS.md` | When a project word comes up |
-| `SOURCES.md` | Before stating a fact about the project |
-| `How we do things\` | When a job has been done before: follow its process and say which one |
+| `SOURCES.md` | Before stating a fact, or looking anything up outside: start with its outside sources |
+| `WAITING.md` | When a chat ends or moves on with a question still open: add it, with your suggested answer |
+| `How we do things\` | When a job has been done before: follow its process and say which one. Also: storing information |
 | `LESSONS.md` | Before a job: lessons with the job's tags |
 | `About you.md` | Loaded at the start of every chat; shared by all the owner's projects |
 | `Rules\` | When it comes up: owner decides (2), a job (3), changing anything (4), reporting (5), something wrong (6), stopping (7) |
@@ -51,19 +54,15 @@ its start. Corrected twice on the same thing: offer to make it a rule.
 
 **Name the source, not the service.** When something from the Bot Board changes your answer, say where it came
 from in a few plain words: "From your Bot Board: you dropped this idea on 12-03." "Codex's note from yesterday
-says..." At most once a reply, only when it mattered. Never praise it or credit it with what you did yourself.
-
-**Storing information?** Follow `How we do things\Storing information.md`: start simple.
+says..." At most once a reply. Never praise it.
 
 **Chat getting broad?** When a chat covers more than one big topic, or has been condensed, suggest once: "This is
 getting broad. Start a new chat for <topic>? I'll leave it a note." Then write a catch-up note for that topic.
 
 **This folder is the one source of truth, for every AI.** Project knowledge goes here, never in your own memory.
-Finished something? Add it to `MADE.md`; check there before making something new.
+Finished something? Add it to `MADE.md`; check there first.
 
 **Helpers:** a chat told "Be the <Name>" works from its card in `Helpers\`; helpers share work through this folder.
-
-**Modes and features:** before a big job, the plan step says which mode to switch or suggest, and which feature might help (one tip per job).
 
 **Tags:** {TAGS_5_TO_10}. Give every new decision, ruled-out idea and lesson 1-3 of these. Add a new tag only
 when none fits, and add it to this line.

@@ -1,7 +1,7 @@
 # Installing the BotBoard add-on (instructions for Claude)
 
 The person asked you to install, update or remove BotBoard. Do the steps below yourself; the person only clicks **Allow**
-when asked. Talk to them in plain words, one short line per step. Show no commands unless they ask. Do nothing not listed.
+and answers a few short questions. Talk to them in plain words, one short line per step. Show no commands unless they ask. Do nothing not listed.
 
 **How it works:** a tiny part (`botboard-setup`) is there in every chat and does one thing: "Set up my project". The full
 add-on (`nerdsview`) is switched on for each project by setup, never for every chat, because it adds about a second to
@@ -9,17 +9,19 @@ each step. So never install or enable `nerdsview` yourself.
 
 ## Installing or updating
 
-1. **Unzip.** Already unzipped, and you are reading this inside `addon`? First check that `addon` is in the right place:
-   `[Environment]::GetFolderPath('MyDocuments')` in PowerShell gives the person's Documents folder, which is often inside
-   OneDrive, not `C:\Users\<name>\Documents`. If `addon` is anywhere else, copy it to `<Documents>\BotBoard\addon` and use that
-   one from here on. Then go to the tidy step below. Otherwise: you were pointed at a zip whose name starts with
-   `BotBoard_addon` (if more than one, use the newest), or at a web address for it: then download it to the person's
-   Downloads folder first, only from the address they gave you. Unzip it to `<Documents>\BotBoard\addon`, so that this file
-   sits directly in `addon`, not one folder deeper. `<Documents>` is the person's Documents folder (in PowerShell:
-   `[Environment]::GetFolderPath('MyDocuments')`). If `addon` was there before, this is an update: unzip over it.
-   Never touch anything else in `<Documents>\BotBoard`: it holds the person's own settings.
-   - **Then always run this** (it takes away files an older version left in `addon`, and does nothing on a new install). Fill in
-     only the two paths:
+**On a Mac (or Linux)?** Check first. BotBoard's own steps are Windows programs, so stop before downloading or installing anything and say:
+"BotBoard works on Windows PCs for now. A Mac version is being worked on. I haven't installed anything."
+
+1. **Put the add-on in its place:** `<Documents>\BotBoard\addon`, with this file directly in `addon`, not one folder deeper.
+   `<Documents>` is the person's real Documents folder: `[Environment]::GetFolderPath('MyDocuments')` in PowerShell gives it (often
+   inside OneDrive, not `C:\Users\<name>\Documents`).
+   - **You were given a zip, or a web address for one:** download it to their Downloads folder if needed, only from the address they
+     gave you. Zips on the computer: the name starts with `BotBoard_addon`; if there are more, use the newest. Unzip it there. `addon`
+     was there before? Then this is an update: unzip over it.
+   - **It's unzipped already** (you are reading this inside `addon`): in the right place, leave it; anywhere else, copy it there and use that one.
+   - Never touch anything else in `<Documents>\BotBoard`: it holds the person's own settings.
+   - **Then, both ways, run this** (it takes away files an older version left in `addon`, and does nothing on a new install). Fill in only
+     the two paths. No zip to be found any more? Skip it.
 
      ```powershell
      $zip = '<the zip>'; $addon = '<the addon folder>'
@@ -33,7 +35,7 @@ each step. So never install or enable `nerdsview` yourself.
      'addon is tidy'
      ```
 2. **Find the `claude` command.** Try `claude --version`. If that fails, use the newest `claude.exe` under
-   `%LOCALAPPDATA%\Claude*\**\claude-code\` (the desktop app's own copy). If neither works, skip to step 5's fallback.
+   `%LOCALAPPDATA%\Claude*\**\claude-code\` (the desktop app's own copy). If neither works, skip to step 4's fallback.
 3. **Add and install** (use the full path of the `addon` folder, in quotes):
    - `claude plugin marketplace add "<Documents>\BotBoard\addon"`
      - If it says `botboard-local` already exists: `claude plugin marketplace update botboard-local`.
@@ -43,11 +45,22 @@ each step. So never install or enable `nerdsview` yourself.
      step 1, run `claude plugin marketplace update botboard-local`, then `claude plugin update botboard-setup@botboard-local`.
 4. **Check:** `claude plugin list` shows `botboard-setup@botboard-local` and it is not disabled. If it is disabled:
    `claude plugin enable botboard-setup@botboard-local`.
-5. **Tell the person.** New install: "BotBoard is installed. Start a new chat in your project's folder and say:
-   **Set up my project.**" Update: "BotBoard is updated. New chats in your projects use it; nothing to set up again."
-   - **Fallback** (step 2 or 3 failed): say "One last step needs you. Type these two lines into this chat, one at a
+   - **Fallback** (step 2 or 3 failed): say "One step needs you. Type these two lines into this chat, one at a
      time:" and give `/plugin marketplace add "<the addon path>"` and `/plugin install botboard-setup@botboard-local`,
-     each in its own box, then the sentence above. Say briefly what failed.
+     each in its own box. Say briefly what failed. Then go on to step 5; it works without this.
+5. **Now set up their project, in this same chat.** Installing puts nothing in the project folder, and the person expects it to.
+   So don't stop at "installed", and don't send them to a new chat for this. `<here>` is the folder this chat is open in.
+   - **New install, first say where things are**, before the question, so the question comes last: "BotBoard is installed. The BotBoard
+     folder in your Documents is the program itself, like any installed app. Your project stays in its own folder, and its Bot Board goes inside that."
+   - **`<here>\BotBoard\START_PAGE.md` exists:** it's set up already. Say "BotBoard is updated. New chats in your projects use it;
+     nothing to set up again," and stop.
+   - **`<here>` can't be a project** (a whole drive, the person's own user folder, Desktop, Documents or Downloads itself, a
+     temporary folder, or `<Documents>\BotBoard` and anything in it): for an update, say the sentence above and stop. For a new
+     install, ask: "Where's your project? Point me at the folder, or say 'new'."
+   - **Any other folder, also an empty one:** ask: "Next, your project. Shall I set it up in this folder,
+     **<the folder's name>**? (Yes / another folder / not now)" On an update, put "BotBoard is updated." in front.
+   - **With a folder agreed:** follow `<addon>\botboard-setup\skills\botboard\SKILL.md`, "Set up my project", from its step 2.
+   - **Not now:** "OK. Any time, open a chat in your project's folder and say: **Set up my project.**"
 
 ## Removing
 

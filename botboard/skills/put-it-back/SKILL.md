@@ -21,8 +21,8 @@ every copy ("copy kept: <file> -> <copy>").
    the change the owner means.
 3. **On a yes:** first keep a copy of the file as it is now (same folder and naming), then copy the old version
    over it. If the file was deleted, restore it to its old place.
-   A copy exists only if the box said so at the time (files named one by one or by a wildcard like `*.txt`); a deleted folder comes back only from the weekly backup.
+   A copy exists only if the box said so at the time (files named one by one or by a wildcard like `*.txt`); a deleted folder comes back only from the daily backup.
 4. **Say what you did:** "Put back `Drafts\chapter10.txt` as it was at 2:14 PM. Today's version is kept too."
 5. Add a catch-up note. Never delete copies.
 
-If no copy exists, say so plainly, and check the weekly backup (`BotBoard\backup_status.json` names the file).
+If no copy exists, say so plainly, and check the daily backups (`BotBoard\backup_status.json` names the newest; older ones sit beside it).

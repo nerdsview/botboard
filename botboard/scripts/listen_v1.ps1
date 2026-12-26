@@ -9,11 +9,13 @@ try {
   . (Join-Path $PSScriptRoot 'nv_common.ps1')
   $cwd = Find-NvProject $(if ($in.cwd) { [string]$in.cwd } else { (Get-Location).Path })   # the project folder, also from a subfolder
   if (-not $cwd) { exit 0 }
+  # A chat left open for days still gets its daily backup (12-25). In the background; it doesn't slow this message.
+  try { if (Test-BackupDue (Join-Path $cwd 'BotBoard')) { Start-NvBackup $cwd 'daily' } } catch {}
   # The chat's first message: hand over the first line once, whatever the message says.
   $open = ''
   $flf = Get-FirstLineFile ([string]$in.session_id)
   if ($flf -and [IO.File]::Exists($flf)) {
-    $fl = [IO.File]::ReadAllText($flf, [Text.Encoding]::UTF8).Trim(); [IO.File]::Delete($flf)
+    $fl = (Read-NvText $flf).Trim(); [IO.File]::Delete($flf)
     if ($fl) { $open = "This is the first message of the chat. The owner relies on one status line at the top of your first reply. Before anything else, also before using any tool, write this line as it is (change it only if you know it's wrong), then a blank line, then go on:`n$fl`n`n" }
   }
   $p = [string]$in.prompt
@@ -34,7 +36,7 @@ try {
     $hit = $null
     foreach ($try in @($want, ($want -split '\s')[0])) { if (-not $hit) { $hit = $cards | Where-Object { $_.BaseName -ieq $try } | Select-Object -First 1 } }
     if ($hit) {
-      $card = [IO.File]::ReadAllText($hit.FullName, [Text.Encoding]::UTF8)
+      $card = (Read-NvText $hit.FullName)
       $notes.Add("The owner asked you to be the helper '$($hit.BaseName)'. Work from its card below for the rest of this chat: read its 'Reads first' files now, sign catch-up notes as '$($hit.BaseName)', and suggest once that they name this chat '$((Split-Path $cwd -Leaf)): $($hit.BaseName)'.`n`n$card")
     } elseif ($cards.Count) {
       $notes.Add("If the owner means a helper role: there is no '$want' card. Helpers here: $(($cards | ForEach-Object BaseName) -join ', '). Offer to make a '$want' card (say 'Set up helpers').")
@@ -52,6 +54,12 @@ try {
   }
   if ($p -match $pref) {
     $notes.Add("If this is a standing preference, rule or decision (not a one-off request): save it in the owner's exact words: how they like to work on everything -> $about; this project only -> BotBoard\LESSONS.md (a rule for every chat: the Always list in BotBoard\PLAN.md). A decision goes in DECISIONS.md only after their yes. Say in one line what you saved. If it isn't one, ignore this note. Rules: BotBoard\Rules\2 When the owner decides or tells you something.md.")
+  }
+  # Looking something up outside the project: the same sources for every chat (12-25).
+  if ($p -match "(?i)\b(research|look (it|this|that|them|these|those)? ?(up|into)|find out|google|search (the web|online|the internet)|on the (web|internet)|what'?s the (latest|current|newest)|(our|my|new|good|trusted|better|same|outside|the|what|which) sources|(our|my|new|good|trusted|better|same|outside) source(?! (file|code))|as a (new |trusted )?source|(price|cost)s? (for|of|check)|compare (prices|options|products))\b") {
+    $sl = [pscustomobject]@{ Use = @(); Not = @() }; try { $sl = Get-SourceList (Join-Path $cwd 'BotBoard') } catch {}
+    $names = @($sl.Use | Select-Object -First 8 | ForEach-Object { $_.Name })
+    $notes.Add("If this needs something looked up outside the project, use the BotBoard research skill: first check it wasn't looked up already (search step, and the Facts table in BotBoard\SOURCES.md), then start with this project's outside sources$(if ($names.Count) { ": $($names -join ', ')" } else { ' (none listed yet: add the ones you end up relying on as "suggested")' })$(if ($sl.Not.Count) { ". Don't use: $($sl.Not -join ', ')" }). Write what you relied on in SOURCES.md: fact, link, date.")
   }
   if ($p -match $frus) {
     $notes.Add("The owner may be frustrated. Follow start-page rule 7: stop, show the assumptions most likely to be wrong with a suggested fix each, and ask which is right.")

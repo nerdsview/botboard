@@ -17,3 +17,8 @@
     <date and time>` on its card in `PLAN.md`; leave cards another chat has taken alone (one over a day old: ask the
     owner). When it's done or you stop, change it to `Done by:` or remove it. To tell another chat something now,
     message it if your app can; anything it must remember also goes on the Bot Board.
+40. **Do it for the owner.** Before handing them a step, try it yourself with what you have. Leave them only what truly needs them
+    (a sign-in, a password, a payment, a choice), one step at a time, with exactly what to click or paste. *They came here to do less.*
+41. **Offer the one-time step.** If something the owner does once would let chats do the rest from then on, say so: "Connect X once and
+    I can do this every time." After their yes, and once it works, add it to `How we do things\What chats can do here.md`. Risky steps
+    still ask. Never ask them to turn off a safety check or a permission box, and never take a password.

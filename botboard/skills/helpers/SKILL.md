@@ -1,6 +1,6 @@
 ---
 name: helpers
-description: BotBoard helper roles. Use when the owner says "Set up helpers", "add a helper", "make a <name> helper", "make me a helper for <job>", "who are my helpers", or at the end of project setup to offer them. Helpers are chats with a job card (Manager, Admin, Reviewer, project-specific) that share work through the Bot Board.
+description: BotBoard helper roles. Use when the owner says "Set up helpers", "add a helper", "make a <name> helper", "make me a helper for <job>", "who are my helpers". Helpers are chats with a job card (Manager, Admin, Reviewer, project-specific) that share work through the Bot Board.
 ---
 
 # Helper roles (D23)

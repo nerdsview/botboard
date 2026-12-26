@@ -229,6 +229,13 @@ try {
   }
   (Get-Item -LiteralPath $dest).LastWriteTime = Get-Date   # a copy keeps the source's time; the 30-minute check needs ours
   Start-Bg @('-Extract', "`"$dest`"", '-Out', "`"$([IO.Path]::ChangeExtension($dest, '.md'))`"", '-Kind', 'Claude', '-Why', "`"$why`"")
+  if ($ev -eq 'PreCompact') {
+    # A backup too, with this chat in it (12-25): in the background, at most every 30 minutes.
+    try { Start-NvBackup $cwd 'before a chat was condensed' -BeforeCondense } catch { Write-Err $dir "backup before condensing: $($_.Exception.Message)" }
+    # What this step prints becomes instructions for the summary Claude writes of the chat.
+    [Console]::OutputEncoding = $utf8
+    [Console]::Out.Write("This chat belongs to a project with a Bot Board. In the summary, keep: the owner's requests, decisions, corrections and rules in their exact words; what is done, what is half-done and the next step; what you assumed and what was not checked; questions still waiting for the owner; file names, numbers and links that are still needed. Shorten finished work and wrong turns to a line each, but keep that they were tried and why they were dropped. End the summary with this line: The full chat is saved in BotBoard\saved_chats\$([IO.Path]::GetFileNameWithoutExtension($dest)).md")
+  }
 } catch {
   try { Write-Err (Join-Path $base 'saved_chats') $_.Exception.Message } catch {}
 }
