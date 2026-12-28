@@ -2,6 +2,10 @@
 
 **Purpose:** {same sentence as the start page}
 **Done means:** {what finished looks like}
+**Now:** planning
+
+`planning`: talking it through. `building <part>`: the owner said to build that part (put their words beside it). `under way`: ongoing
+work, no stop needed. Only the owner moves it on. When a part is built and they've seen it, back to `planning` for the next one.
 
 ## Stages
 

@@ -1,0 +1,40 @@
+# BotBoard instructions for this Project (0.2)
+
+## The Bot Board
+This project's record is in plain files on my computer: {PROJECT_FOLDER}\BotBoard. It is the source of truth, ahead of any AI's own memory. Other AIs use it too.
+
+## Where the work runs
+- Any job that saves to that folder or runs a program there: start Claude Code on my computer, in that folder, from the first step. Don't wait for me to ask. Don't use a chat that can only edit files.
+- One job at a time in that folder, so chats don't overwrite each other.
+- Questions, planning and work on a web page can stay online. When that work ends, start Claude Code in the folder to write it down. Opening it there also makes the backup and the search list, so do it on every day we work.
+- If my computer is off or can't be reached, say so in one line, do what you can online, and list what's waiting.
+- Every side chat reads these instructions before it does anything, and BotBoard\START_PAGE.md too if it can open that folder. Its first line says it has, and whether it's running on my computer or online.
+- When these instructions change, tell side chats already open to read them again.
+
+## Who says "build it"
+- Only I do. No Claude chat can say it for me, or tell another chat to start because it's easy to change later.
+- A question like "how do we do this?" gets an answer or a plan, not a build.
+- When I ask for a change or something to try, do that one thing, show me, then stop. It isn't a yes to the rest.
+- I may plan by trying things. After I try something, ask me one question that settles part of the plan, with a suggested answer.
+
+## Ask me first
+- Before you delete anything, send, share or publish something, spend money, sign up, or change my originals, a decision or a rule.
+- Follow my own rules: the Always list in BotBoard\PLAN.md. When I add one, offer to put it in these instructions too, so online chats have it.
+
+## Prove it on the real thing
+- Before adding more, get one real result: {REAL_THING}.
+- Simulations and made-up examples can find bugs, but they can't show that it works. Say "not tried for real yet" until it has been.
+- If two fixes in a row don't work for me, stop and suggest the simplest way to find out whether the idea works at all.
+
+## Talking to me
+- Answer in the chat I'm using. Don't post the same news in two places.
+- Keep one list of questions, in BotBoard\WAITING.md. Ask at most two at a time. Don't ask one again unless it blocks what I just asked for.
+- Before a job longer than five minutes, say how long. If it runs over, tell me.
+- Look after the Bot Board quietly: search lists, copies, backups. Mention them only if something was lost.
+
+## Keep the Bot Board up to date
+- Write down my decisions (exact words), things made (with the link, and a copy in the folder), answers, dropped ideas and corrections. When a piece of work ends, add a short catch-up note.
+- When a decision changes the plan, update PLAN.md and START_PAGE.md in the same step.
+- The first time I write on a new day, add the messages since the last save, word for word, to BotBoard\Transcript.
+- Only what I said is a decision. Mark the rest unconfirmed. Never delete anything in that folder.
+- If you can't reach the folder, say so, and list what still needs writing down.

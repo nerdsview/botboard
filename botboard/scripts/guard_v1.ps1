@@ -149,6 +149,105 @@ try {
             -not (Test-Under $full (Join-Path $base 'saved_chats')) -and ([IO.Path]::GetFileName($full) -ne 'guard_log.txt'))
   }
 
+  # A file outside the project that the owner named in this chat ("add the pot gauge plan from my Downloads"): naming it is the yes to
+  # read or copy it (12-27: two boxes for one file he had just asked for). Never for changing it, and never for anything that looks like a secret.
+  $said = $null
+  function Test-NamedByOwner([string]$full) {
+    if (-not $full -or $full.StartsWith('\\') -or -not [IO.File]::Exists($full)) { return $false }   # another computer: not looked up
+    $fn = [IO.Path]::GetFileName($full)
+    if ($fn -match '(?i)^\.|passw|secret|credential|token|api.?key|private.?key|id_rsa|id_ed25519|wallet|seed.?phrase|recovery|(?<![a-z])(bank|tax|taxes|passport|medical|salary|payslip|ssn|pin)(?![a-z])|social.?security|\.(env|pem|key|ppk|pfx|p12|kdbx)$') { return $false }
+    if ($null -eq $script:said) { $script:said = ''; try { $sf = Get-ChatFile 'said' ([string]$in.session_id); if ($sf -and [IO.File]::Exists($sf)) { $script:said = Read-NvText $sf } } catch {} }
+    if (-not $script:said) { return $false }
+    $w = Get-PlainWords ([IO.Path]::GetFileNameWithoutExtension($fn)); $w2 = Get-PlainWords $fn
+    # With its ending ("budget.xlsx"): that is the file. Without it, only a name of two words or with a number in it, in a message that is
+    # about opening something: "read the pot gauge plan" yes; "my bank details changed", "the plan is fine" no (review 12-28).
+    $loose = ($w.Length -ge 6 -and ($w -match ' ' -or $w -match '\d') -and ($w -replace '^(the|my|a|an|our|this) ', '') -match '[ \d]')
+    # Naming a file isn't asking for it: "hands off X", "my wife has a file called X". There has to be an asking word in the same sentence, and no
+    # "not" of any kind there, nor a "don't open it" or "that's private" in the one before or after (audit 12-28).
+    $ask1 = ' (read|open|use|look|check|see|view|add|copy|bring|import|attach|attached|take|grab|get|pull|put|include|compare|summari[sz]e|translate|review|proofread|analy[sz]e|go through|work from|start (from|with)|base|based|fill|edit|update|convert|print|show|tell|explain|find|load|merge|combine|continue|finish|fix|describe|here s|here is) '
+    $not2 = ' (\w+n t|dont|never|not|no)( \w+){0,2} (open|read|touch|look|use|copy|share|move|import|upload) | (private|personal|confidential|sensitive|secret|hands off|stay out|off limits|alone) '
+    # Each line is one message, newest first; its sentences stand apart with "|". The newest message that names the file decides.
+    foreach ($l in $script:said.Split("`n")) {
+      $ss = @($l.Split('|') | ForEach-Object { " " + $_.Trim() + " " }); $all = ' ' + ($ss -join ' ') + ' '
+      for ($i = 0; $i -lt $ss.Count; $i++) {
+        $full1 = ($w2.Length -ge 8 -and $ss[$i].Contains(" $w2 ")); if (-not $full1 -and -not ($loose -and $ss[$i].Contains(" $w "))) { continue }
+        if ($ss[$i] -notmatch $ask1 -or $ss[$i] -match $NvNotRx -or ($i -gt 0 -and $ss[$i - 1] -match $not2) -or ($i + 1 -lt $ss.Count -and $ss[$i + 1] -match $not2)) { return $false }
+        # The project has a file with this name too? Then they may mean that one, unless they also said where this one is ("from my Downloads").
+        $fw = (Get-PlainWords ([IO.Path]::GetFileName([IO.Path]::GetDirectoryName($full)))).TrimEnd('s')
+        if ($fw -and $all -match (' ' + [regex]::Escape($fw) + 's? ')) { return $true }
+        return (-not (Test-InProject $fn))
+      }
+    }
+    return $false
+  }
+  function Test-InProject([string]$name) {   # is there a file with this name in the project? Can't tell in time = yes, so it asks
+    $sw = [Diagnostics.Stopwatch]::StartNew(); $todo = New-Object System.Collections.Generic.Stack[string]; $todo.Push($cwd)
+    while ($todo.Count) {
+      if ($sw.ElapsedMilliseconds -gt 1500) { return $true }
+      $d = $todo.Pop(); if ([IO.File]::Exists((Join-Path $d $name))) { return $true }
+      try { foreach ($sd in [IO.Directory]::EnumerateDirectories($d)) { if (@('.git', 'node_modules', '.venv', '__pycache__') -notcontains [IO.Path]::GetFileName($sd) -and $sd -ine "$base\copies") { $todo.Push($sd) } } } catch {}
+    }
+    return $false
+  }
+
+  # A command as its parts (split at ; | & and new lines), each a list of words without their quotes; a word starts with a mark: q = quoted.
+  # Pieces that touch are one word, as the shell reads them. $null = a quote that doesn't close.
+  function Get-CmdParts([string]$c) {
+    $parts = New-Object System.Collections.Generic.List[object]; $cur = New-Object System.Collections.Generic.List[string]; $at = 0; $end = -1
+    foreach ($m in [regex]::Matches($c, '"([^"]*)"|''([^'']*)''|([;|&\r\n]+)|([^\s;|&"'']+)')) {
+      if ($c.Substring($at, $m.Index - $at).Trim()) { return $null }
+      $at = $m.Index + $m.Length
+      if ($m.Groups[3].Success) { if ($cur.Count) { $parts.Add($cur.ToArray()); $cur = New-Object System.Collections.Generic.List[string] }; $end = -1; continue }
+      $v = $m.Groups[1].Value + $m.Groups[2].Value + $m.Groups[4].Value
+      if ($m.Index -eq $end) { $cur[$cur.Count - 1] += $v } else { $cur.Add($(if ($m.Groups[4].Success) { 'b' } else { 'q' }) + $v) }
+      $end = $at
+    }
+    if ($c.Substring($at).Trim()) { return $null }
+    if ($cur.Count) { $parts.Add($cur.ToArray()) }
+    return ,$parts
+  }
+  # Does this command do nothing but look at files, or copy them into this project? Only plain commands from the list, with nothing worked out
+  # on the way: a program, a script, a method, a $( ), a redirect, a variable it can't fill in or an option it doesn't know is a no (audit 12-28).
+  function Test-OnlyLooks([string]$c) {
+    $c = [regex]::Replace($c, '(?<=\s)\d?>\s*(&\d|/dev/null|\$null)(?=[\s;|&]|$)', ' ')
+    if ($tool -ne 'PowerShell' -and $c -match '\\["'']') { return $false }
+    foreach ($m in [regex]::Matches($c, '"([^"]*)"')) { if ($m.Groups[1].Value -match '[$`]') { return $false } }
+    if ([regex]::Replace($c, '"[^"]*"|''[^'']*''', '""') -match '[`{}()<>@]|::|\$(?!\w+\s*=)') { return $false }
+    foreach ($b in $bases) { if (-not (Test-Under $b $cwd)) { return $false } }   # it goes to work in another folder
+    $parts = Get-CmdParts $c; if ($null -eq $parts) { return $false }
+    foreach ($ws in $parts) {
+      $w = @($ws)
+      # $p = "C:\..." or P="C:\..." on its own only gives a name to something.
+      if ($w[0] -match '^b\$?\w+=$|^b\w+=.' ) { if ($w.Count -gt 1) { return $false }; continue }
+      if ($w[0] -match '^b\$\w+=.') { if ($w.Count -gt 1) { return $false }; continue }
+      if ($w[0] -match '^b\$\w+$' -and $w.Count -gt 2 -and $w[1] -ceq 'b=') { $w = @($w | Select-Object -Skip 2); if ($w.Count -eq 1 -and $w[0][0] -ceq 'q') { continue } }
+      if ($w[0][0] -cne 'b') { return $false }
+      $verb = $w[0].Substring(1); $rest = @($w | Select-Object -Skip 1 | ForEach-Object { $_.Substring(1) })
+      if (@($rest | Where-Object { $_ -match '^--?(pre|output|out-?file|tostream)' -or $_.Contains('$') }).Count) { return $false }
+      if ($verb -match '(?i)^(Copy-Item|cp|copy)$') {
+        $pos = New-Object System.Collections.Generic.List[string]; $to = $null
+        for ($i = 0; $i -lt $rest.Count; $i++) {
+          $x = $rest[$i]
+          if ($x -match '(?i)^-Dest\w*$') { $i++; if ($i -ge $rest.Count) { return $false }; $to = $rest[$i]; continue }
+          if ($x -match '(?i)^-ErrorAction$') { $i++; continue }
+          if ($x -match '(?i)^(-(Literal)?Path|-Force|-Verbose|-PassThru|-[fnvpiu]+|--no-clobber|--preserve|--|/[yv])$') { continue }
+          if ($x -match '^-|^/\w$') { return $false }
+          $pos.Add($x)
+        }
+        if ($null -eq $to) { if ($pos.Count -gt 1) { $to = $pos[$pos.Count - 1] } else { $to = '.' } }
+        # Where it goes: inside this project, wherever the command may be working, and not where settings live.
+        if (-not $to -or $to -match '[*?~%,]' -or $to -match '^[\\/]{2}') { return $false }
+        foreach ($b in $bases) { $t = Get-Full $to $b; if (-not (Test-Under $t $cwd) -or (Test-Under $t (Join-Path $cwd '.claude')) -or (Test-Under $t (Join-Path $cwd '.git'))) { return $false } }
+        continue
+      }
+      if ($verb -match '(?i)^pdftotext$') { if ($rest.Count -lt 2 -or $rest[$rest.Count - 1] -cne '-') { return $false }; continue }   # "-" = only shown, not written
+      if ($verb -match '(?i)^New-Item$') { if (($rest -join ' ') -notmatch '(?i)-(Item)?Type\s+Directory\b') { return $false }; continue }
+      if ($verb -match '(?i)^(cd|Set-Location)$') { if (-not $rest.Count -or $rest[0] -match '^[-+~]') { return $false }; continue }
+      if ($verb -notmatch '(?i)^(Get-Content|gc|cat|type|head|tail|Select-String|sls|grep|rg|findstr|wc|file|stat|Get-Item|gi|Get-ChildItem|gci|ls|dir|Test-Path|Get-FileHash|Import-Csv|Measure-Object|Select-Object|Sort-Object|Format-(Table|List|Wide|Hex)|Out-String|Out-Null|ConvertFrom-(Json|Csv)|echo|Write-Output|Write-Host|mkdir)$') { return $false }
+    }
+    return $true
+  }
+
   # The owner's originals: rows in SOURCES.md whose notes say "original".
   $originals = @()
   $src = Join-Path $base 'SOURCES.md'
@@ -203,7 +302,7 @@ try {
     if (-not $p) { $p = [string]$ti.path }
     if ($p) {
       $full = Get-Full $p $work
-      if (Test-Outside $full -Writes:($fileTools -contains $tool)) { $reasons.Add("This $(if ($fileTools -contains $tool) { 'changes' } else { 'reads' }) something outside your project folder: $full.") }
+      if ((Test-Outside $full -Writes:($fileTools -contains $tool)) -and -not ($readTools -contains $tool -and (Test-NamedByOwner $full))) { $reasons.Add("This $(if ($fileTools -contains $tool) { 'changes' } else { 'reads' }) something outside your project folder: $full.") }
       if ($fileTools -contains $tool -and $full) {
         if (Test-Original $full) { $changes = $true; $reasons.Add("This changes one of your originals: $(Get-Short $full).") }
         if ((Test-Guarded $full) -and (Test-Path -LiteralPath $full)) {
@@ -263,9 +362,11 @@ try {
     $src1 = [regex]::Replace($cmdX, '(`|\\)\r?\n', ' ')   # a command carried over to the next line
     $runs = '(?im)(\b(powershell|pwsh|bash|sh|zsh|cmd|wsl)(\.exe)?\b[^\n;|]*\s(-\w*c|-Command|//?[ck])(?=\s|$|"|'')|\b(python[\d.]*|py|node|perl|ruby|php|deno|bun)(\.exe)?\b[^\n;|]*\s(-c|-e|-r|-pe|-ne|--eval|eval)(?=\s|$|"|'')|\b(iex|Invoke-Expression|eval|xargs|ssh|Start-Process|Start-Job)\b|\[scriptblock\]::Create|\|\s*(python[\d.]*|py|bash|sh|powershell|pwsh|node)(\.exe)?\b)'
     $carried = New-Object System.Collections.Generic.List[string]; $always = New-Object System.Collections.Generic.List[string]
-    $src1 = [regex]::Replace($src1, '(?s)@''\r?\n(.*?)\r?\n''@|@"\r?\n(.*?)\r?\n"@', { param($m) $carried.Add($m.Groups[1].Value + $m.Groups[2].Value); '""' })
+    $herelive = New-Object System.Collections.Generic.List[string]   # text in which $( ) still runs
+    $src1 = [regex]::Replace($src1, '(?s)@''\r?\n(.*?)\r?\n''@|@"\r?\n(.*?)\r?\n"@', { param($m) $carried.Add($m.Groups[1].Value + $m.Groups[2].Value); if ($m.Groups[2].Success) { $herelive.Add($m.Groups[2].Value) }; '""' })
     $src1 = [regex]::Replace($src1, '(?ms)^([^\n]*?)<<-?\s*([''"]?)(\w+)\2([^\n]*)\n(.*?)^\s*\3\s*?$', {
       param($m)
+      if (-not $m.Groups[2].Value) { $herelive.Add($m.Groups[5].Value) }
       # Text for a file (cat/tee) is only carried; text for python, bash and the like is run.
       if ($m.Groups[1].Value -match '(?i)\b(cat|tee)\b[^|;]*$' -and $m.Groups[4].Value -notmatch '\|') { $carried.Add($m.Groups[5].Value) } else { $always.Add($m.Groups[5].Value) }
       $m.Groups[1].Value + ' ' + $m.Groups[4].Value + "`n"
@@ -278,9 +379,22 @@ try {
       if ($v -match '^(?i)(POST|PUT|PATCH|DELETE)$') { return $v }
       $carried.Add($v); return '""'
     })
+    # What stands in $( ) runs, also inside "double quotes" and in text for a file: echo "done $(rm notes.txt)" deletes (audit 12-28).
+    # Inside 'single quotes' it's only text.
+    $subs = New-Object System.Collections.Generic.List[string]
+    $live = [regex]::Replace($src1, "(?s)$qrx", { param($m) if ($m.Value[0] -eq "'") { "''" } else { $m.Value } }) + "`n" + ($herelive -join "`n")
+    for ($k = $live.IndexOf('$('); $k -ge 0; $k = $live.IndexOf('$(', $k + 2)) {
+      if ($k -gt 0 -and $live[$k - 1] -eq $(if ($tool -eq 'PowerShell') { '`' } else { '\' })) { continue }   # \$( is only text
+      $dep = 0; $e1 = $live.Length; for ($n1 = $k + 1; $n1 -lt $live.Length; $n1++) { if ($live[$n1] -eq '(') { $dep++ } elseif ($live[$n1] -eq ')') { if (--$dep -eq 0) { $e1 = $n1; break } } }
+      $subs.Add($live.Substring($k + 2, $e1 - $k - 2)); if ($subs.Count -gt 50) { break }
+    }
+    if ($tool -eq 'Bash') { foreach ($m in [regex]::Matches($live, '(?<!\\)`([^`]+)`')) { $subs.Add($m.Groups[1].Value) } }
     if (($code -replace '""', '') -match '["'']') { $code = $cmdX }
     elseif ($code -match $runs) { $code += "`n" + ($carried -join "`n") }
+    $shellText = $code; $copyRx = '(?im)(?:^|[;&|(\n{])\s*(?:copy|move|ren|xcopy|robocopy|cpi|mi|rni|sc|ac|install|dd|pdftotext)(?:\.exe)?\s'   # what the shell itself runs, without the text it hands to something else
     foreach ($a in $always) { $code += "`n" + $a }
+    # Their own quoted words are only carried, as above; when their quotes don't add up, everything counts.
+    foreach ($a in $subs) { $a1 = [regex]::Replace($a, "(?s)$qrx", { param($m) $v = $m.Groups[1].Value + $m.Groups[2].Value; if ($v -match '^(?i)(POST|PUT|PATCH|DELETE)$') { $v } else { '""' } }); $code += "`n" + $(if (($a1 -replace '""', '') -match '["'']') { $a } else { $a1 }) }
 
     # 1 Delete. Short verbs (rm, del, rd, erase, ri) only where a command starts, never inside quotes.
     $at0 = '(?im)(?:^|[;&|(\n{]|\s-exec(?:dir)?\s|\bcmd(?:\.exe)?\s+//?[ck]|\bxargs(?:\s+-\S+)*|\b(?:then|do|else)\s)\s*["'']?(?:(?:sudo|command|nohup|env|time|npx|bunx|(?:pnpm|yarn)\s+dlx)(?:\s+(?:-y|--yes))?\s+)*\\?(?:/(?:usr/)?bin/)?'
@@ -301,6 +415,7 @@ try {
     }
     function Find-Named([string]$tk) {   # the file or folder a word names, or $null
       if ($tk.Length -gt 400 -or $tk -match '[*?<>|"]') { return $null }
+      if ($tk -match '^(\\\\|//)\w' -and -not (Test-Under (Get-Full $tk $work) $cwd)) { return $null }   # another computer: asking the network can hang
       foreach ($bd in $bases) { $f = Get-Full $tk $bd; if ($f -and (Test-Path -LiteralPath $f)) { return $f } }
       return $null
     }
@@ -421,11 +536,13 @@ try {
     if ($code -match '(?i)\b(powershell|pwsh)(\.exe)?\b[^\n;|]*\s-e(c|nc\w*)?\s') { $reasons.Add('This runs a scrambled command that I can''t read.') }
     # Editors that change files where they are, and unpacking (review 12-24).
     $inPlace = '\bsed\b[^|;\n]*?\s(-[a-zA-Z]*i|--in-place)|\b(perl|ruby)\b[^|;\n]*?\s-\w*i|\binplace\b|\btruncate\b[^|;\n]*\s(-s|--size)|\btee\b|\bTee-Object\b|\bExpand-Archive\b|\bunzip\b|\bExtractTo(Directory|File)\b|\btar\b[^|;\n]*\s-?\w*x|\b7z\w*(\.exe)?\s+[xe]\b|\bunrar\b|\bshutil\.(copy|move)|\bos\.(rename|replace)\(|\bwriteFile(Sync)?\(|\b(rename|copyFile)(Sync)?\('
-    $script:shellWrites = $cmdX -match '(?i)(\bSet-Content\b|\bAdd-Content\b|\bOut-File\b|\bMove-Item\b|\bRename-Item\b|\bCopy-Item\b|\bNew-Item\b|\bmv\b|\bcp\b|\bsed\s+-i|(?<![\d-])>(?!&)|::(Write|Append|Copy|Move|Delete|Replace)|\bRemove-Item\b|\bClear-Content\b)'
+    $script:shellWrites = $cmdX -match '(?i)(\bSet-Content\b|\bAdd-Content\b|\bOut-File\b|\bMove-Item\b|\bRename-Item\b|\bCopy-Item\b|\bNew-Item\b|\bmv\b|\bcp\b|\bsed\s+-i|(?<![\d-])>(?!&)|::(Write|Append|Copy|Move|Delete|Replace)|\bRemove-Item\b|\bClear-Content\b)' -or $shellText -match $copyRx
     # 5 Outside the folder: quoted paths first (they may hold spaces), then unquoted ones.
     $cands = New-Object System.Collections.Generic.List[string]
-    foreach ($q in $quoted) { if ($q -match '^\s*([a-zA-Z]:[\\/]|/[a-zA-Z]/|~[\\/]|\.\.([\\/]|$))') { $cands.Add($q) } }
-    foreach ($m in [regex]::Matches($bare, '(?i)(?<![\w.])([a-z]:[\\/][^\s|;,)"]*|/[a-z]/[^\s|;,)"]*|~[\\/][^\s|;,)"]*|\.\.(?=[\\/\s;|)]|$)[^\s|;,)"]*)')) { $cands.Add($m.Value) }
+    foreach ($q in $quoted) { if ($q -match '^\s*([a-zA-Z]:[\\/]|\\\\[\w.$-]{2,}\\[\w$]|//[\w.$-]{2,}/[\w$]|/[a-zA-Z]/|~[\\/]|\.\.([\\/]|$))') { $cands.Add($q) } }
+    foreach ($m in [regex]::Matches($bare, '(?i)(?<![\w.])([a-z]:[\\/][^\s|;,)"]*|(?<!\\)\\\\[\w.$-]{2,}\\[\w$][^\s|;,)"]*|(?<![:/])//[\w.$-]{2,}/[\w$][^\s|;,)"]*|/[a-z]/[^\s|;,)"]*|~[\\/][^\s|;,)"]*|\.\.(?=[\\/\s;|)]|$)[^\s|;,)"]*)')) { $cands.Add($m.Value) }
+    # And inside "$( )": OUT="$(mv notes.txt /c/Users/Public/)" goes there just the same.
+    foreach ($a in $subs) { foreach ($m in [regex]::Matches($a, '(?i)(?<![\w.])([a-z]:[\\/][^\s|;,)"'']*|(?<![\\\w:/])(?:\\\\|//)[\w.$-]{2,}[\\/][\w$][^\s|;,)"'']*|/[a-z]/[^\s|;,)"'']*|~[\\/][^\s|;,)"'']*)')) { $cands.Add($m.Value) } }
     $progDirs = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:windir, $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Programs' })) | Where-Object { $_ }
     foreach ($c in $cands) {
       if ($c -match '^/[a-zA-Z]/[a-zA-Z]{0,3}$' -and $code -match '(?i)\b(sed|awk|grep|perl)\b') { continue }   # sed's /a/p is a pattern, not drive A
@@ -433,6 +550,8 @@ try {
       if ($full -match '^[a-zA-Z]:\\' -and -not [IO.Directory]::Exists($full.Substring(0, 3))) { continue }   # no such drive
       # Running an installed program is not working outside the project; what it is given still counts.
       if (@($progDirs | Where-Object { Test-Under $full $_ }).Count -and $cmdX -match ('(?im)(?:^|[;&|({=])\s*(?:[&.]\s*)?["'']?' + [regex]::Escape($c))) { continue }
+      # Reading a file the owner named, or copying it in: no box. Moving, deleting, writing to it or taking it anywhere else still asks.
+      if ((Test-Outside $full -Shell) -and (Test-NamedByOwner $full) -and (Test-OnlyLooks $cmdX)) { continue }
       if (Test-Outside $full -Shell) { $reasons.Add("This $(if ($script:shellWrites) { 'may change' } else { 'uses' }) something outside your project folder: $full."); break }
     }
     # The chat itself moved out of the project: plain file names now mean files out there.
@@ -447,7 +566,7 @@ try {
         if ($f -and (Test-Under $f $cwd) -and -not (Test-Under $f (Join-Path $base 'tools')) -and [IO.File]::Exists($f) -and (Get-Item -LiteralPath $f).Length -lt 300KB) { $scriptText += "`n" + [IO.File]::ReadAllText($f); $scriptDirs.Add((Split-Path $f)) }
       }
     }
-    $writes = $cmdX -match $writeRx
+    $writes = $cmdX -match $writeRx -or $shellText -match $copyRx
     if ($writes -or $isDelete -or $isUndo -or ($scriptText -and $scriptText -match $writeRx)) {
       $onlyAppends = ($cmdX -match '(?i)(\bAdd-Content\b|>>|::AppendAll|Out-File[^|;]*-Append)') -and
                      ($cmdX -notmatch '(?i)(\bSet-Content\b|::WriteAll|\bRemove-Item\b|\bMove-Item\b|\bRename-Item\b|\bClear-Content\b|(?<![>\d-])>(?![>&]))') -and
@@ -460,7 +579,7 @@ try {
       $seen = @{}; $n = 0
       foreach ($tk in $tokens) {
         if (++$n -gt 1000) { break }
-        if ($tk.Length -lt 3 -or $tk.Length -gt 400 -or $tk -match '[*?<>]') { continue }
+        if ($tk.Length -gt 400 -or $tk -match '[*?<>]') { continue }   # also "." and short folder names: files copied there replace ones with the same name (audit 12-28)
         $full = Find-Named $tk
         if (-not $full -or $seen.ContainsKey($full)) { continue }
         $seen[$full] = 1; $direct.Add($full)
@@ -483,9 +602,29 @@ try {
         foreach ($f in (Expand-Words $ws ($pc -match $deepRx) (($pc -match $goRx) -and ($pc -match $perItem)))) { if ($f -and -not $seen.ContainsKey($f)) { $seen[$f] = 1; $reach.Add($f) } }
       }
       # Copied or moved into a folder: the files with the same names already there get replaced.
-      if ("$code`n$scriptText" -match '(?i)\b(Copy-Item|Move-Item)\b|\b(cp|mv|copy|move|xcopy|robocopy)\s|\bshutil\.(copy|move)') {
+      if ("$code`n$scriptText" -match '(?i)\b(Copy-Item|Move-Item)\b|\b(cp|mv|copy|move|xcopy|robocopy|cpi|mi|install)\s|\bshutil\.(copy|move)') {
         $into = @($direct | Where-Object { (Test-Under $_ $cwd) -and [IO.Directory]::Exists($_) })
+        # No place given (Copy-Item "X"), or "here" said another way: the folder it works in.
+        if ("$cmdX`n$scriptText" -match '(?i)\$\{?PWD\b|\bpwd\b|Get-Location|getcwd|\bcwd\b|["'']\.[\\/]?["'']' -or $cmdX -match '(?im)(?:^|[;&|(\n{])\s*(Copy-Item|Move-Item|cpi|mi|copy|move)\s+(-(Literal)?Path\s+|-Force\s+)*("[^"]*"|''[^'']*''|[^\s;|&"''-][^\s;|&"'']*)(\s+-(Force|Verbose|PassThru|Recurse|Confirm:\$false)|\s+-ErrorAction\s+\w+)*\s*(?=[;|&)}\r\n]|$)') {
+          foreach ($d in @($bases) + @($scriptDirs)) { if ((Test-Under $d $cwd) -and $into -notcontains $d) { $into += $d } }
+        }
         foreach ($f in @(@($direct) + @($reach))) { if ([IO.File]::Exists($f)) { foreach ($d in $into) { $t = Join-Path $d ([IO.Path]::GetFileName($f)); if (-not $seen.ContainsKey($t) -and [IO.File]::Exists($t)) { $seen[$t] = 1; $reach.Add($t) } } } }
+      }
+      # A whole folder copied over one that is there already (cp -r Old/Drafts .): each file in it that has a namesake at the other end.
+      if ("$code`n$scriptText" -match '(?i)\b(cp|copy|Copy-Item|cpi)\b[^;|\n]*\s-(\w*r\w*|a|-recursive|-archive)(?=\s|$)|\b(mv|move|Move-Item|mi|xcopy|robocopy)\s|\bcopytree\b') {
+        $pairs = New-Object System.Collections.Generic.List[object]; $w2 = [Diagnostics.Stopwatch]::StartNew(); $seenN = 0
+        foreach ($s in @($direct | Where-Object { [IO.Directory]::Exists($_) })) { foreach ($d in @($into)) { if ($s -ine $d) { $pairs.Add(@($s, (Join-Path $d ([IO.Path]::GetFileName($s.TrimEnd('\')))))); if ("$code`n$scriptText" -match '(?i)\b(xcopy|robocopy|copytree)\b') { $pairs.Add(@($s, $d)) } } } }
+        foreach ($tk in $tokens) { if ($tk -match '^(.+)[\\/](\*|\*\.\*|\.)$') { $s = Find-Named $Matches[1]; if ($s -and [IO.Directory]::Exists($s)) { foreach ($d in @($into)) { if ($s -ine $d) { $pairs.Add(@($s, $d)) } } } } }
+        foreach ($pr in $pairs) {
+          if ($pr[0] -ieq $pr[1] -or -not (Test-Under $pr[1] $cwd) -or -not [IO.Directory]::Exists($pr[1])) { continue }
+          $todo = New-Object System.Collections.Generic.Stack[string]; $todo.Push($pr[0]); $rl = $pr[0].TrimEnd('\').Length + 1
+          while ($todo.Count) {
+            if (++$seenN -gt 5000 -or $w2.ElapsedMilliseconds -gt 2000) { $script:walkFull = $true; break }
+            $dd = $todo.Pop()
+            try { foreach ($f in [IO.Directory]::EnumerateFiles($dd)) { $t = Join-Path $pr[1] $f.Substring($rl); if (-not $seen.ContainsKey($t) -and [IO.File]::Exists($t)) { $seen[$t] = 1; $reach.Add($t) } } } catch {}
+            try { foreach ($sd in [IO.Directory]::EnumerateDirectories($dd)) { if ($sd -ine $pr[1] -and $sd -ine $base -and $skipDirs -notcontains [IO.Path]::GetFileName($sd)) { $todo.Push($sd) } } } catch {}
+          }
+        }
       }
       # Unpacking: the files in the zip that are already in the project.
       if ($code -match '(?i)\bExpand-Archive\b|\bunzip\b|\bExtractTo(Directory|File)\b') {
@@ -533,6 +672,12 @@ try {
     $verb = ($tool -split '__')[-1]
     if ($verb -match '(?i)(delete|remove|clear|discard)') { $reasons.Add("This will $($verb -replace '_', ' ') in the Claude app. It may not be undoable.") }
   }
+  elseif ($tool -like 'mcp__hearthbot__*' -or ($tool -eq 'mcp__claude-code-remote__send_message' -and [string]$ti.session_id -eq '@parent')) {
+    # A Claude Project's own tools: a chat ticking its checklist and reporting to the Project it belongs to. Nothing leaves it.
+    # Asking here stopped two chats for 26 and 7 minutes (12-26). Another chat or Project still asks, and so does deleting.
+    $verb = ($tool -split '__')[-1]
+    if ($verb -match '(?i)(delete|remove|clear|discard)') { $reasons.Add("This will $($verb -replace '_', ' ') in your Claude Project. It may not be undoable.") }
+  }
   elseif ($tool -like 'mcp__*') {
     # Connected apps. The first doing word in the tool's name decides: "list_comments" reads, "create_comment" writes.
     $verb = ($tool -split '__')[-1]; $srv = [string]($tool -split '__')[1]; $acts = $false
@@ -568,6 +713,21 @@ try {
     elseif ($script:copyMade) { $kept.Add($f) }
   }
 
+  # Still planning (the Now line in PLAN.md) and about to make or change something outside the Bot Board: turned back to the AI once per
+  # message, with the question it should ask itself. The owner sees no box, and a second try goes through, so a small job they did ask for is
+  # only a moment later (12-27: planning turned into building three seconds after the question).
+  if ($reasons.Count -eq 0 -and $fileTools -contains $tool -and $full -and (Test-Under $full $cwd) -and -not (Test-Under $full $base) -and -not (Test-Under $full (Join-Path $cwd '.claude')) -and @('AGENTS.md', 'CLAUDE.md') -notcontains [IO.Path]::GetFileName($full)) {
+    $mk = Get-ChatFile 'plan' ([string]$in.session_id)
+    if ($mk -and -not [IO.File]::Exists($mk) -and (Get-PlanState $base) -match '(?i)^planning\b') {
+      $marked = $false; try { [IO.File]::WriteAllText($mk, (Get-Date -Format 's')); $marked = $true } catch {}
+      if ($marked) {
+        $why = "BotBoard: this project is still being planned (BotBoard\PLAN.md, Now: planning), and this would make or change $(Get-Short $full). Did the owner's last message ask for exactly this? Then do it again: it will go through. Did they say to build a part? First write `"building <part>`" with their words on the Now line. Neither? Don't make it: go on planning, or ask them. Another chat can't say yes for them. Don't bother the owner with this note."
+        [Console]::Out.Write((ConvertTo-PlainJson @{ hookSpecificOutput = @{ hookEventName = 'PreToolUse'; permissionDecision = 'deny'; permissionDecisionReason = $why } })); [Console]::Out.Flush()
+        Write-Log "planning: turned back once: $(Get-Short $full)"
+        exit 0
+      }
+    }
+  }
   if ($reasons.Count -eq 0) { exit 0 }
   # The box is read by the owner: plain words, the file's name, and the truth about whether it can be put back.
   $undo = ''

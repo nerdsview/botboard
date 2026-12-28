@@ -1,6 +1,6 @@
 ---
 name: setup
-description: BotBoard setup. Use when the person says "Set up my project", "Continue setup", "Show my setup", "Catch me up", or asks to start using BotBoard on a project. Creates or opens the project's Bot Board (a BotBoard folder inside the project folder).
+description: BotBoard setup. Use when the person says "Set up my project", "Continue setup", "Show my setup", "Catch me up", "How do I add ChatGPT?" (or Gemini, or another AI), "Give my Project its BotBoard instructions", or asks to start using BotBoard on a project. Creates or opens the project's Bot Board (a BotBoard folder inside the project folder).
 ---
 
 # BotBoard setup
@@ -34,12 +34,16 @@ and keep it current, so "Continue setup" can resume.
 
 - **Folder given:** the app may ask to allow access; tell them to choose **Allow**.
 - **"New":** suggest `Documents\<name>`; create it after they confirm.
+- **This chat is in a Claude Project** (the person's messages come wrapped in `<wake>`, or you have a tool that reports back to a Project)?
+  The Project works on a folder on this computer: use that same one, never a second one beside it. Two folders already? Show both, suggest the
+  one that holds the work, and ask once. The Project's own text comes in part 5b.
 - **Switch the add-on on for that folder** (it is on per project, so other chats aren't slowed): run
   `powershell -NoProfile -ExecutionPolicy Bypass -File "<scripts>\turn_on_v1.ps1" -Project "<folder>"`, where `<scripts>` is
   `..\..\scripts` from this file. Safe to repeat. Skip it if you just ran it, or if this chat's start note says "BotBoard found" for that folder.
   If it prints PROBLEM, say so in plain words and stop.
-- If `BotBoard\START_PAGE.md` already exists there: "Found your Bot Board. Opening it." Read it, give the
-  first line (section 6), stop. Never make a second base.
+- **`BotBoard\START_PAGE.md` already exists there?** (Also check when you skipped the rest of this section.) Then it's set up: "Found your
+  Bot Board. Opening it." Read it, give the first line (section 6), stop. Never make a second base, and never copy the templates over
+  one: that would wipe their notes. Only a setup that stopped halfway goes on, from `BotBoard\setup_progress.md`.
 
 ## 2. Look at the folder, then ask once
 
@@ -96,16 +100,18 @@ The Bot Board always goes inside the project folder: say so in the summary, don'
 
 Only after the questions above are answered or skipped: what they say goes into the pages you write now.
 
-1. Copy the **contents** of `templates\home_base\` into `<project>\BotBoard\`, keeping its folders. Make the folder first,
-   or the copy scatters files: `New-Item -ItemType Directory -Force "<project>\BotBoard" | Out-Null; Copy-Item
-   "<templates>\home_base\*" "<project>\BotBoard" -Recurse` (`BotBoard\home_base\` would be wrong). Don't read the
+1. Copy the **contents** of `templates\home_base\` into `<project>\BotBoard\`, keeping its folders. Use exactly this; it stops
+   if there's a Bot Board already: `if (Test-Path "<project>\BotBoard\START_PAGE.md") { 'STOP: there is a Bot Board here already. Nothing copied.' }
+   else { New-Item -ItemType Directory -Force "<project>\BotBoard" | Out-Null; Copy-Item "<templates>\home_base\*" "<project>\BotBoard" -Recurse }`
+   (`BotBoard\home_base\` would be wrong). STOP? Go back to section 1. Don't read the
    templates beforehand; after the copy, read only the pages you fill in now (`START_PAGE.md`, `CATCH_UP.md`,
    `DECISIONS.md`, `PLAN.md`, `SOURCES.md`), because a page must be read before you can write it. Fill the start page in one write, before anything else changes it: project
    name, purpose, what it is, folder, owner's name if given, today's date (read the clock), and three lines of
    where things stand. Leave other placeholders as empty tables. **Other AIs (D31):** copy
    `templates\AGENTS.md` to the project folder itself (not into `BotBoard\`), so Codex or Gemini chats opened
    there read the same Bot Board. If an `AGENTS.md` is already there, never replace it: show it and ask to add
-   ours at the end. Do the same with `templates\CLAUDE.md` (D33), so Claude finds the base even without this
+   ours at the end. **The Now line in `PLAN.md`:** something new, or an app or product not built yet: leave `planning`. Work already going on
+   (a book, a garden, a business): `under way`. Do the same with `templates\CLAUDE.md` (D33), so Claude finds the base even without this
    add-on. **Tags:** suggest 5-10 short tags from what
    the project is (its parts, stages, topics); they can change them any time. Write them exactly like
    `**Tags:** books, hosts, snacks. (Suggested at setup, unconfirmed.)`: commas between tags, the note after the
@@ -155,19 +161,50 @@ line comes from it. Delete nothing; keep `setup_progress.md`.
 > commands and connected apps, not clicks in a web browser.
 > **Private:** saved chats keep everything a chat reads, passwords too. Take care who you share the folder with.
 > **My guesses, not confirmed:** <up to three, or leave this line out>
+> **Other AIs:** ChatGPT and Gemini can work on this too. Say "How do I add ChatGPT?" when you want that.
 >
 > **Next: open a new chat in this folder and say "Catch me up."** BotBoard is on from that chat. Always start chats from this folder.
+
+**In a Claude Project**, the last paragraph is this instead, and part 5b follows a yes:
+> **Next: shall I give this Project its BotBoard instructions?** Then its online chats follow the same main rules, and work on your files starts on your computer.
 
 That is the whole message: nothing after the last line. No helpers, no tips list, no second next step, no extra files. If something
 failed or wasn't checked, say it in one line above "Next".
 
+**A purpose they didn't confirm** goes in `WAITING.md` as one row ("Is this the purpose: ...?"), so it's asked once and not forgotten.
+
 **"Show my setup"** shows this summary again. Changing a line never restarts setup.
+
+## 5b. A Claude Project: its instructions
+
+A Project's online chats never see this add-on. They get only the Project's own instructions, so the Bot Board has to be in there.
+1. Run `powershell -NoProfile -ExecutionPolicy Bypass -File "<scripts>\project_text_v1.ps1" -Project "<folder>" -Real "<the smallest real test
+   for this project, like: one real chapter, read by one real reader>"`. It writes `BotBoard\PROJECT_TEXT.md` and prints it. (Already there and the
+   owner wants the newest: add `-Again`; a copy of the old one is kept.)
+2. **With their yes**, hand that text to the Project word for word and ask it to put it in the Project's instructions, after what's
+   already there. Older BotBoard text in there is replaced, not doubled. Use the tool this chat has for reporting to the Project.
+3. **No such tool?** Give them the text in one block to copy, and one line: "Paste this in your Project's chat, with: Add this to the Project's
+   instructions." (Or by hand: Project settings, General, Project instructions.)
+4. Say in one line when it's in. Side chats that are already open need: "Read the Project's instructions again."
+
+## 5c. "How do I add ChatGPT?" (or Gemini, or another AI)
+
+They all work in the same folder, and `AGENTS.md` there sends them to the Bot Board. One AI at a time on the same job. Give only the part they asked for:
+- **ChatGPT:** install the ChatGPT desktop app, open **Codex** in it, and open the folder <project folder>. Then say "Catch me up."
+- **Gemini:** install **Google Antigravity** (it has a free plan), choose Create New Project, then Add Folder, and pick <project folder>. Then say
+  "Catch me up."
+- **Another AI:** any app that can open a folder on this computer works. Have it read `BotBoard\START_PAGE.md` first.
+- Websites and phone apps can't open the folder. What they make can still count: save it in `BotBoard\Drop here`, and the next chat picks it up.
+- They follow the same written rules, but the safety check and chat saving are Claude's only. (Codex chats are saved too.)
+- Button names in these apps change: if one isn't there, look it up on that company's help pages, and say what you found.
 
 ## 6. Catch me up (any chat)
 
 Read the start page, the newest catch-up note and the last few decisions. Answer in at most six
 lines: the purpose, where things stand,
-what's ruled out lately, and the next step. Offer more on request. **The first time after setup** (only the setup note is there), end with
+what's ruled out lately, and the next step. Offer more on request.
+**Anything made elsewhere?** If the owner works on this in other places too (a Claude Project's pages, ChatGPT, a phone chat) and the notes
+don't cover it, ask once: "Did you make or decide anything somewhere else since <last note>? Paste it, or put it in `Drop here`." Then write it down. **The first time after setup** (only the setup note is there), end with
 one line: "Good things to say: 'Did we already try this?', 'Make that a rule', 'What's waiting for me?', 'This week'."
 
 ## 7. Lite mode (plain chat only)

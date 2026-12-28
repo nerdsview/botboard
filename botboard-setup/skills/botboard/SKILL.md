@@ -20,7 +20,10 @@ If it says False: say "BotBoard's files are missing. Please install it again fro
    For a new one, suggest `Documents\<name>` and create it after they confirm. Never a whole drive, the Documents or
    Desktop folder itself, or the add-on's own folder (`Documents\BotBoard`).
 2. Switch it on: `powershell -NoProfile -ExecutionPolicy Bypass -File "<addon>\botboard\scripts\turn_on_v1.ps1" -Project "<folder>"`.
-   If it prints PROBLEM, say what it says in plain words and stop.
+   If it prints PROBLEM, say what it says in plain words and stop. (It names a folder above this one that has a Bot Board? Suggest opening the chat
+   there. Only if this really is a separate project: run it again with `-Separate` added.)
+   **If it prints ALREADY SET UP, stop here:** "Your Bot Board is on again, with everything in it. Open a new chat in this folder and say: Catch me up."
+   Never set it up again or copy pages over it: that would wipe their notes.
 3. Read `<addon>\botboard\skills\setup\SKILL.md` and follow it from section 0; section 1 is already answered.
 4. This chat started before BotBoard was on, so its safety check and chat saving are not running here yet. Do setup
    only. Its summary (section 5) ends by asking for a new chat in this folder; add nothing after that.

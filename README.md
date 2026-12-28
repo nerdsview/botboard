@@ -1,4 +1,4 @@
-# BotBoard 0.1 by NerdsView
+# BotBoard 0.2 by NerdsView
 
 **A Bot Board for your project that every AI chat works from.** It keeps your decisions, the ideas you dropped, lessons,
 notes between chats and every chat itself, so a new chat picks up where the last one stopped. It also asks before risky
@@ -36,9 +36,10 @@ plain words what BotBoard would do on my computer.`
   Codex's from the same folder), and copies of files from before they were changed.
 - Three small files in each project you set up: `AGENTS.md` and `CLAUDE.md`, which tell every AI to use the Bot Board, and
   `.claude\settings.local.json`, which switches the add-on on there.
-- `About you.md`, in `Documents\BotBoard`: how you like to work. It asks before writing it.
-- Backups of those projects, in `Documents\BotBoard backups`: one on each day you use it, and one before a long chat is condensed. It
-  keeps one a day for a week and one a week for a month. If your Documents folder is in OneDrive, these sync there too.
+- `About you.md`, in `Documents\BotBoard`: how you like to work. Chats add what you tell them, and say so.
+- Backups of those projects, in `Documents\BotBoard backups`: one on each day you use it, one before a long chat is condensed, and
+  one when a chat ends with new work in it (if the last one is over three hours old). It
+  keeps one a day for a week and one a week for a month; big files that didn't change are kept once. If your Documents folder is in OneDrive, these sync there too.
 
 It works through small PowerShell scripts that run when a chat starts, when you send a message, before Claude changes a
 file or runs a command, and when a chat ends. They're all here to read, in [`botboard/scripts`](botboard/scripts).
@@ -54,6 +55,7 @@ clicks or typing in a web browser.
 ## Good things to say
 
 - **"Catch me up."**
+- **"Build it."** It plans with you first and builds when you say so.
 - **"Did we already try this?"** It searches your saved chats, decisions and dropped ideas.
 - **"Leave a note for the next chat."**
 - **"Use this website as a source."** Every chat then looks things up in the same places, and writes down what it found.
@@ -62,11 +64,15 @@ clicks or typing in a web browser.
 - **"Put it back."** It undoes a change it made to a file.
 - **"Check my setup."** It finds what isn't working and fixes what it can.
 
+**ChatGPT or Gemini too?** They work on the same project by opening the same folder. How: [START_HERE.md](START_HERE.md).
+
+**In a Claude Project?** Setup offers to add BotBoard's part to the Project's instructions, so its online chats follow the same main rules.
+
 More in [START_HERE.md](START_HERE.md). Stuck? Write to us at [nerdsview.com/contact](https://nerdsview.com/contact/).
 
 ## Update, turn off, remove
 
-- **Update:** paste the install line again.
+- **Update:** paste the install line again. Projects you set up are brought up to date at their next chat; what you changed stays yours.
 - **Turn it off for one project:** say "Turn off BotBoard here."
 - **Remove it:** say "Remove the BotBoard add-on." Your Bot Board folders, saved chats and backups stay.
 

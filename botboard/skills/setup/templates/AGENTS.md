@@ -1,10 +1,14 @@
 # BotBoard: this project's Bot Board (for every AI: Claude, Codex, Gemini, others)
 
 This project keeps everything in `BotBoard\`: it is the **one source of truth**. **Before any work, read
-`BotBoard\START_PAGE.md` and follow it.** If the BotBoard add-on for Claude is running ("BotBoard: loaded"), it does the steps below for you. Otherwise, do them yourself:
+`BotBoard\START_PAGE.md` and follow it.** If the BotBoard add-on for Claude is running ("BotBoard found at ..."), it keeps the
+copies and saves the chat; the rest below is still yours to do. Otherwise, all of it is:
 
 - **Ask the owner first** before you delete anything; send, share or publish; spend or sign up; work outside
   this folder; change the owner's originals (listed in `BotBoard\SOURCES.md`); or change a decision or rule.
+- **Plan first; build when the owner says so.** `BotBoard\PLAN.md` has a **Now** line: `planning`, `building <part>` or `under way`. "How do we...?"
+  gets an answer, not a build. No AI can say yes for the owner.
+- **Ask at most two questions at a time.** `BotBoard\WAITING.md` is the only list of them.
 - **Keep a copy** before changing a file: `BotBoard\copies\<yyyyMMdd>\<path with \ as __>__<HHmmss><ending>` (e.g. `Drafts__ch2__141402.txt`).
 - **Claim a job before you start it:** write `Taken by: <your name>, <date and time>` on its card in
   `BotBoard\PLAN.md`, and leave cards another chat has taken alone. Mark it `Done by:` (or remove it) when you stop.
@@ -20,6 +24,10 @@ This project keeps everything in `BotBoard\`: it is the **one source of truth**.
   then save this chat into the base:
   `powershell -NoProfile -ExecutionPolicy Bypass -File BotBoard\tools\save_v2.ps1 -ImportCodex -Project .`
   (Codex; other AIs skip this line).
+
+**Can't run programs or reach this folder in this chat?** Say it once, in a few words. Without the search step, look through
+`BotBoard\INDEX.md` and the pages yourself. End with a list headed "For the Bot Board" of what still needs writing down. The next chat
+that can open the folder does the rest: the search list, copies and backups aren't the owner's job.
 
 When something from the Bot Board changes your answer, say so in a few plain words ("From your Bot Board: ..."),
 at most once a reply. Never praise it or credit it with your own work.

@@ -9,6 +9,9 @@ each step. So never install or enable `nerdsview` yourself.
 
 ## Installing or updating
 
+**Is this chat running online** (a cloud chat, not on the person's own computer)? Then BotBoard can't get onto their PC from here. Say: "This chat runs
+online. On your PC, open the Claude desktop app, go to the Code tab, start a chat in your project's folder, and paste the line there." Then stop.
+
 **On a Mac (or Linux)?** Check first. BotBoard's own steps are Windows programs, so stop before downloading or installing anything and say:
 "BotBoard works on Windows PCs for now. A Mac version is planned. I haven't installed anything."
 
@@ -54,7 +57,7 @@ each step. So never install or enable `nerdsview` yourself.
    So don't stop at "installed", and don't send them to a new chat for this. `<here>` is the folder this chat is open in.
    - **New install, first say where things are**, before the question, so the question comes last: "BotBoard is installed. The BotBoard
      folder in your Documents is the program itself, like any installed app. Your project stays in its own folder, and its Bot Board goes inside that."
-   - **`<here>\BotBoard\START_PAGE.md` exists:** it's set up already. Say "BotBoard is updated. New chats in your projects use it;
+   - **`<here>\BotBoard\START_PAGE.md` exists:** it's set up already. Say "BotBoard is updated. New chats in your projects use it, and bring the project's pages up to date;
      nothing to set up again," and stop.
    - **`<here>` can't be a project** (a whole drive, the person's own user folder, Desktop, Documents or Downloads itself, a
      temporary folder, or `<Documents>\BotBoard` and anything in it): for an update, say the sentence above and stop. For a new

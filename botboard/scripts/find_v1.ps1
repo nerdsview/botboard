@@ -95,6 +95,9 @@ if (-not $Index) { Add-Src $about 'about you' 1.2 }
 if (-not $Index -and -not $NoChats) {
   Get-ChildItem -LiteralPath (Join-Path $base 'saved_chats') -Filter *.md -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -ne 'INDEX.md' } | ForEach-Object { Add-Src $_.FullName 'chat' 0.6 }
+  # What a Claude Project's chats copied over, word for word (12-27).
+  Get-ChildItem -LiteralPath (Join-Path $base 'Transcript') -Filter *.md -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -notmatch '(?i)^(00|README|INDEX)' } | ForEach-Object { Add-Src $_.FullName 'project chat' 0.6 }
 }
 
 $blocks = New-Object System.Collections.Generic.List[object]
@@ -105,7 +108,7 @@ foreach ($s in $sources) { try { foreach ($b in (Get-Blocks $s[0] $s[1] $s[2])) 
 $tagList = Get-TagList $base
 foreach ($b in $blocks) {
   $isAuto = $false
-  if (-not (Get-Tags $b.Tags) -and $tagList.Count -gt 0 -and $b.Kind -notlike 'chat*') {
+  if (-not (Get-Tags $b.Tags) -and $tagList.Count -gt 0 -and $b.Kind -notlike '*chat*') {
     $a = @(Get-AutoTags $b.Text $tagList 2 1)
     if ($a.Count -gt 0) { $b.Tags = $a -join ', '; $isAuto = $true }
   }
@@ -123,7 +126,7 @@ if ($Index) {
   $sb = New-Object System.Text.StringBuilder
   [void]$sb.AppendLine('# Index (made by the search step; do not edit by hand)')
   [void]$sb.AppendLine('')
-  [void]$sb.AppendLine("Rebuilt $(Get-Date -Format 'yyyy-MM-dd h:mm tt'). Numbers are for this listing only.")
+  [void]$sb.AppendLine("Rebuilt $(Get-Date -Format 'yyyy-MM-dd h:mm tt'). Numbers are for this listing only. It rebuilds itself when a chat starts or ends; a little behind is fine, and nothing the owner needs to hear about.")
   [void]$sb.AppendLine('')
   [void]$sb.AppendLine('| # | Kind | Entry | Tags | Where |')
   [void]$sb.AppendLine('|---|---|---|---|---|')

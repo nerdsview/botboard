@@ -3,17 +3,17 @@
     "owner":  {
                   "name":  "NerdsView"
               },
-    "description":  "BotBoard 0.1 by NerdsView: a Bot Board for your project that every AI works from.",
+    "description":  "BotBoard 0.2 by NerdsView: a Bot Board for your project that every AI works from.",
     "plugins":  [
                     {
                         "name":  "nerdsview",
                         "source":  "./botboard",
-                        "description":  "BotBoard 0.1 by NerdsView: a Bot Board for your project that every AI works from. Saves every chat, remembers decisions and lessons, asks before risky actions."
+                        "description":  "BotBoard 0.2 by NerdsView: a Bot Board for your project that every AI works from. Saves every chat, remembers decisions and lessons, asks before risky actions."
                     },
                     {
                         "name":  "botboard-setup",
                         "source":  "./botboard-setup",
-                        "description":  "BotBoard 0.1 by NerdsView: say \"Set up my project\" to switch BotBoard on for a project, or \"Check my setup\". Does nothing in other chats."
+                        "description":  "BotBoard 0.2 by NerdsView: say \"Set up my project\" to switch BotBoard on for a project, or \"Check my setup\". Does nothing in other chats."
                     }
                 ]
 }

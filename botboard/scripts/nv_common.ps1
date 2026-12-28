@@ -62,14 +62,38 @@ function Test-BackupDue([string]$base) {
     return ((Get-Date).Date -ge ([datetime]$b.when).Date.AddDays((Get-BackupEvery $base)))
   } catch { return $true }
 }
+# A folder as one word of a command line. A whole drive ("E:\") ends in a \ that would swallow the closing quote: it gets a second one.
+function Format-NvArg([string]$p) { return '"' + $p + $(if ($p.EndsWith('\')) { '\' }) + '"' }
 # Runs the backup in the background: it never holds up a chat. $why is written in the backup's status.
-function Start-NvBackup([string]$proj, [string]$why = '', [switch]$BeforeCondense) {
-  $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'backup_v1.ps1')`"", '-Project', "`"$proj`"")
+function Start-NvBackup([string]$proj, [string]$why = '', [switch]$BeforeCondense, [switch]$AtEnd) {
+  $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'backup_v1.ps1')`"", '-Project', (Format-NvArg $proj))
   if ($why) { $a += @('-Why', "`"$why`"") }
   # Big projects on a slower plan ("backup_every_days" above 1): before condensing, only when one is due anyway.
   if ($BeforeCondense -and (Get-BackupEvery (Join-Path $proj 'BotBoard')) -le 1) { $a += @('-Force', '-MinGapMinutes', '30') }
+  # A chat ended: the day's work goes in the same day (12-27), if something changed and the last one is over 3 hours old.
+  if ($AtEnd) { if ((Get-BackupEvery (Join-Path $proj 'BotBoard')) -gt 1) { return }; $a += @('-IfChanged', '-MinGapMinutes', '180') }
   Start-Process -FilePath 'powershell' -WindowStyle Hidden -ArgumentList $a
 }
+
+# Big files in backups (12-28). A big file that hasn't changed goes in once; later backups say in a list of their own which earlier
+# backup holds it. The list is a page inside the zip, readable by people too. One row per big file: path, size, time, backup.
+$NvBigList = 'BIG_FILES_IN_THIS_BACKUP.txt'
+function Read-NvBigList([string]$zipFile) {
+  $o = New-Object System.Collections.Generic.List[object]
+  if (-not $zipFile -or -not [IO.File]::Exists($zipFile)) { return ,$o }
+  Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+  $z = [IO.Compression.ZipFile]::OpenRead($zipFile)
+  try {
+    $e = $z.GetEntry($NvBigList); if (-not $e) { return ,$o }
+    $r = New-Object IO.StreamReader($e.Open(), [Text.Encoding]::UTF8); try { $t = $r.ReadToEnd() } finally { $r.Dispose() }
+    foreach ($l in $t.Replace("`r`n", "`n").Split("`n")) { $c = $l.Split("`t"); if ($c.Count -eq 4 -and $c[1] -match '^\d+$') { $o.Add([pscustomobject]@{ Path = $c[0]; Size = [long]$c[1]; Ticks = [long]$c[2]; Zip = $c[3] }) } }
+  } finally { $z.Dispose() }
+  return ,$o
+}
+
+# A project's zips, newest first, by the time in their names. One from the future was made while the computer's clock was wrong: last.
+function Test-NvFuture([string]$name) { if ($name -match '_(\d{4}-\d\d-\d\d)_\d{4}\.zip$') { try { return ([datetime]::ParseExact($Matches[1], 'yyyy-MM-dd', $null) -gt (Get-Date).AddDays(1)) } catch {} }; return $false }
+function Get-NvNewestFirst($list) { return @($list | Sort-Object @{ Expression = { if (Test-NvFuture $_.Name) { 0 } else { 1 } }; Descending = $true }, @{ Expression = { $_.Name }; Descending = $true }) }
 
 # Rows of the first table under a "## <heading>" of a page, without the template's own {rows}.
 function Get-TableRows([string]$file, [string]$headingRx) {
@@ -104,16 +128,107 @@ function Get-WaitingList([string]$base) {
     if ($r.Count -ge 5 -and $r[4] -match '(?i)^\W*(answered|done|dropped|closed)\b') { continue }
     $out += [pscustomobject]@{ Since = $r[0]; What = $r[1]; Suggest = $r[2] }
   }
-  return $out   # callers wrap it in @(): a leading comma here once made every board show one waiting row
+  # Oldest first; rows without a date after those, in the page's own order.
+  $k = 0; foreach ($o in $out) { $o | Add-Member -NotePropertyName Order -NotePropertyValue ("{0}{1:0000}" -f $(if ($o.Since -match '(\d{4}-\d\d-\d\d)') { $Matches[1] } else { '9999-99-99' }), $k++) }
+  return @($out | Sort-Object Order)   # callers wrap it in @(): a leading comma here once made every board show one waiting row
 }
 
 # Where the start step leaves a new chat's first line for the before-message step, which hands it over beside the owner's
 # first message (audit item 12: from the start note alone, 2 of 11 test chats opened with it). $null = no usable id.
-function Get-FirstLineFile([string]$session) {
+function Get-FirstLineFile([string]$session) { return (Get-ChatFile 'first' $session) }
+# Small notes the steps leave each other about one chat, in the temp folder: "first" (its first line), "said" (what the owner
+# typed lately, as plain words, to know which files they named), "rules" (the rules it was handed), "plan" (turned back once
+# while planning). Deleted when the chat ends; the start step clears what is left after a week.
+function Get-ChatFile([string]$kind, [string]$session) {
   $id = $session -replace '[^A-Za-z0-9-]', ''
   if (-not $id) { return $null }
-  return (Join-Path ([IO.Path]::GetTempPath()) "botboard_first_$id.txt")
+  return (Join-Path ([IO.Path]::GetTempPath()) "botboard_${kind}_$id.txt")
 }
+
+# The owner's real words (12-27). In a Claude Project the app wraps every message: <wake> holds what the owner typed, word for
+# word; <relay> comes from another Claude chat, and only the parts marked author="user" are the owner's. Without this, saved
+# chats said "no owner message found", and a note from another chat could pass for the owner's word.
+#   Project: it came through a Project. Relay: written by another chat. Items: the owner's messages (Id, Text, Main). Other: the rest.
+function Get-OwnerWords([string]$raw) {
+  $r = [pscustomobject]@{ Project = $false; Relay = $false; Items = @(); Other = '' }
+  $t = [regex]::Replace([string]$raw, '(?s)<system-reminder>.*?</system-reminder>', '').Trim()
+  if (-not $t) { return $r }
+  $attr = { param($a, $n) if ($a -match ('(?:^|\s)' + $n + '="([^"]*)"')) { $Matches[1] } else { '' } }
+  # The app starts a longer text on its own line and moves all of it in by the same amount: only that much is taken off again.
+  $clean = { param($s)
+    if ($s -match '^[ \t]*\r?\n') {
+      $in = 99; foreach ($l in $s.Split("`n")) { if ($l.Trim()) { $in = [Math]::Min($in, $l.Length - $l.TrimStart(' ', "`t").Length) } }
+      if ($in -gt 0 -and $in -lt 99) { $s = [regex]::Replace($s, "(?m)^[ \t]{1,$in}", '') }
+    }
+    [Net.WebUtility]::HtmlDecode($s).Trim() }
+  if ($t -match '^<wake\b') {
+    $r.Project = ($t -match '<project\b[^>]*\btype="project"'); $set = $false; $byOther = $false; $others = 0
+    foreach ($m in [regex]::Matches($t, '(?s)<message\b([^>]*)>(.*?)</message>')) {
+      $a = $m.Groups[1].Value; $x = & $clean $m.Groups[2].Value; if (-not $x) { continue }
+      $trust = & $attr $a 'trust'; $go = ((& $attr $a 'trigger') -eq 'true')
+      if ((& $attr $a 'from') -eq 'human' -and (-not $trust -or $trust -eq 'principal')) { $r.Items += [pscustomobject]@{ Id = (& $attr $a 'id'); Text = $x; Main = $go }; if ($go) { $set = $true } }
+      else { $r.Other += "$x`n"; $others++; if ($go) { $byOther = $true } }
+    }
+    # Woken by someone else, or by nobody it names while others wrote too: an older message of the owner's in there is not a new yes.
+    if (-not $set -and ($byOther -or $others)) { $r.Relay = $true }
+    elseif (-not $set) { foreach ($q in $r.Items) { $q.Main = $true } }
+    return $r
+  }
+  if ($t -match '^<relay\b') {
+    $r.Project = $true; $r.Relay = $true
+    foreach ($m in [regex]::Matches($t, '(?s)<cited\b([^>]*)>(.*?)</cited>|<note>(.*?)</note>')) {
+      $a = $m.Groups[1].Value; $x = & $clean ($m.Groups[2].Value + $m.Groups[3].Value); if (-not $x) { continue }
+      if ((& $attr $a 'author') -eq 'user') { $r.Items += [pscustomobject]@{ Id = (& $attr $a 'id'); Text = $x; Main = $false } } else { $r.Other += "$x`n" }
+    }
+    return $r
+  }
+  # Notes the app itself puts in, not the person's words: their names hold a - or a _. ("<3 this" and a pasted <p> are the owner's.)
+  if ($t -match '^<(?!pasted_content\b)/?[A-Za-z][A-Za-z0-9]*[-_][\w-]*[\s/>]' -or $t -match '^\s*# AGENTS\.md instructions' -or $t -match '^\[(Request interrupted|Your previous response had no visible output)') { return $r }
+  $r.Items = @([pscustomobject]@{ Id = ''; Text = $t; Main = $true })
+  return $r
+}
+
+# Words that turn a mention into the opposite of a yes: "never open X", "hands off X", "did you read X?" (audit 12-28). For Get-PlainWords text.
+$NvNotRx = ' (\w+n t|dont|wont|cant|mustnt|not|never|no|none|nothing|nobody|cannot|without|avoid|except|skip|ignore|leave|stop|private|personal|secret|confidential|sensitive|rather|hands off|stay out|keep out|keep away|stay away|away from|off limits|other than|apart from|instead of|(did|have|had|has) (you|he|she|they|it|anyone|somebody|someone)|why) '
+
+# What the owner typed themselves in a message: without what they pasted, quoted, or forwarded from an email.
+function Get-TypedWords([string]$t) {
+  # A paste ends at the tag with its own number. Without one: at the last closing tag, since the paste itself may hold one.
+  for ($n = 0; $n -lt 50; $n++) {
+    $m = [regex]::Match($t, '<pasted_content\b([^>]*)>'); if (-not $m.Success) { break }
+    $from = $m.Index + $m.Length; $end = $t.Length; $id = $m.Groups[1].Value.Trim()
+    $k = if ($id) { $t.IndexOf("</pasted_content $id>", $from) } else { -1 }
+    if ($k -ge 0) { $end = $k + "</pasted_content $id>".Length } else { $k = $t.LastIndexOf('</pasted_content'); if ($k -ge $from) { $e = $t.IndexOf('>', $k); if ($e -gt 0) { $end = $e + 1 } } }
+    $t = $t.Substring(0, $m.Index) + "`n" + $t.Substring($end)
+  }
+  # A forwarded or answered email: everything from its first line on. Its top is a From line with another such line close below it, also in
+  # other languages or in bold, and it has a date, a subject or an address in it. "From: Boston / To: Denver", a "Subject:" on its own, or
+  # "On page 3 you wrote this:" is the owner talking (audit 12-28).
+  $hd = '[ \t>*_]*'; $fr = "$hd(From|Van|Von|De|Da|Fra)$hd\s?:$hd\S[^\n]*"; $sub = '(Sent|Date|Subject|Cc|Verzonden|Datum|Onderwerp|Gesendet|Betreff|Envoy\S|Objet|Enviado|Asunto|Oggetto)'
+  $when = '(?:(?:19|20)\d\d|\d{1,2}[:.]\d\d|@)'   # a year, a time or an address
+  foreach ($rx in @(
+    "(?ims)^$hd-{2,}\s*(Original|Forwarded|Oorspronkelijk|Doorgestuurd|Urspr\S+|Weitergeleitet)\S*\s*(message|bericht|nachricht)?\s*-{2,}.*\z",
+    "(?ims)^$fr\n([^\n]*\n){0,3}?$hd$sub$hd\s?:.*\z",                                            # From, then Sent, Date or Subject
+    "(?ims)^$hd$sub$hd\s?:[^\n]*\n([^\n]*\n){0,3}?$fr(\n|\z).*\z",                             # or the other way round
+    "(?ims)^(?=[^\n]*(\n[^\n]*)?$when)$fr\n$hd(To|Aan|An|Para)$hd\s?:.*\z",                    # From and To, with a date or an address
+    "(?ims)^(On|Op|Am|Le|El|Il)\s(?=[^\n]*$when)[^\n]{6,200}(\n[^\n]{0,160})?\b(wrote|schreef|schrieb|a \Scrit|escribi\S|ha scritto)\b[^\n]{0,80}:[ \t]*(\n|\z).*\z"
+  )) { $t = [regex]::Replace($t, $rx, '') }
+  return [regex]::Replace($t, '(?m)^\s*>.*$', '').Trim()
+}
+
+# Planning or building: the "**Now:** ..." line near the top of PLAN.md. '' = no such line (a board from before 12-27) or not filled in.
+function Get-PlanState([string]$base) {
+  $f = Join-Path $base 'PLAN.md'
+  if (-not [IO.File]::Exists($f)) { return '' }
+  $n = 0
+  foreach ($l in (Read-NvLines $f)) {
+    if (++$n -gt 40) { break }
+    if ($l -match '^\W*Now:\W*(.+)$') { $s = $Matches[1].Trim(); if ($s -match '\{') { return '' }; return $s }
+  }
+  return ''
+}
+# Letters and digits only, small: "Pot%20Gauge - Plan.md" and "pot gauge plan" compare as the same words.
+function Get-PlainWords([string]$s) { try { $s = [Uri]::UnescapeDataString($s) } catch {}; return ([regex]::Replace($s.ToLowerInvariant(), '[^\p{L}\p{N}]+', ' ').Trim()) }
 
 # The project's tag list: the "**Tags:** a, b, c." line on the start page.
 function Get-TagList([string]$base) {
@@ -168,4 +283,18 @@ function Get-AutoTags([string]$text, [string[]]$tags, [int]$max = 3, [int]$min =
     if ($n -ge $min) { $scores += [pscustomobject]@{ T = $t; N = $n } }
   }
   return @($scores | Sort-Object -Property N -Descending | Select-Object -First $max | ForEach-Object { $_.T })
+}
+
+# A copy of a page before BotBoard's own steps change it: same place and names as the safety check's, so "Put it back"
+# finds it. The log says "own update", so it doesn't count as an AI changing something.
+function Save-NvCopy([string]$base, [string]$full) {
+  try {
+    $root = Split-Path $base -Parent; $rel = $full.Substring($root.TrimEnd('\').Length).TrimStart('\'); $ext = [IO.Path]::GetExtension($rel)
+    $dir = Join-Path (Join-Path $base 'copies') (Get-Date -Format 'yyyyMMdd'); [void][IO.Directory]::CreateDirectory($dir)
+    $stem = ($rel.Substring(0, $rel.Length - $ext.Length) -replace '[\\/:]', '__') + '__' + (Get-Date -Format 'HHmmss'); $to = Join-Path $dir ($stem + $ext); $k = 2
+    while ([IO.File]::Exists($to)) { $to = Join-Path $dir ($stem + "_$k" + $ext); $k++ }
+    [IO.File]::Copy($full, $to)
+    try { [IO.File]::AppendAllText((Join-Path $base 'guard_log.txt'), "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') own update, copy kept: $rel -> $to`r`n", (New-Object Text.UTF8Encoding $false)) } catch {}
+    return $true
+  } catch { return $false }
 }

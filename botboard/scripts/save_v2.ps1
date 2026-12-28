@@ -7,10 +7,12 @@
 #    open, or the app closed before the end-of-chat save) and makes any readable copy that is missing (audit 12-21:
 #    two app chats were saved 9 hours late, and their readable copies never got made, so search couldn't see them).
 #    Only chats used since the Bot Board was set up; older ones are never brought in unasked.
+#  - -Redo (with -CatchUp, once after an update): makes every Claude chat's readable copy again. Copies from before 12-27 have
+#    none of the owner's words when the chat came through a Claude Project.
 #  - -Extract (background): writes the readable version with a header, then rebuilds saved_chats\INDEX.md.
 # PowerShell 5.1 only. Errors go to saved_chats\save_errors.txt and never break a chat.
 param([string]$Extract, [string]$Out, [string]$Kind = 'Claude', [string]$Why = '', [string]$Project,
-      [string]$Queue, [switch]$ImportCodex, [switch]$CatchUp, [string]$Current = '', [int]$Days = 60, [int]$EveryMinutes = 30)
+      [string]$Queue, [switch]$ImportCodex, [switch]$CatchUp, [switch]$Redo, [string]$Current = '', [int]$Days = 60, [int]$EveryMinutes = 30)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'nv_common.ps1')
 $utf8 = New-Object Text.UTF8Encoding $false
@@ -57,7 +59,7 @@ function Convert-Chat([string]$Extract, [string]$Out, [string]$Kind, [string]$Wh
   $dir = Split-Path $Extract
   try {
     $body = New-Object System.Text.StringBuilder
-    $first = $null; $startedAt = $null
+    $first = $null; $startedAt = $null; $seenIds = @{}
     # Share read/write/delete so a later save can overwrite this file while we read it (review finding 2).
     $fs = New-Object IO.FileStream($Extract, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
     $reader = New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8)
@@ -79,14 +81,27 @@ function Convert-Chat([string]$Extract, [string]$Out, [string]$Kind, [string]$Wh
           $content = $o.message.content
           $texts = @()
           if ($content -is [string]) { $texts += $content }
-          else { foreach ($c in $content) { if ($c.type -eq 'text' -and $c.text) { $texts += [string]$c.text } } }
+          else {
+            foreach ($c in $content) {
+              if ($c.type -eq 'text' -and $c.text) { $texts += [string]$c.text }
+              # In a Claude Project the answer goes out through the Project's own tool, not as plain text.
+              elseif ($c.type -eq 'tool_use' -and $c.name -match '__(post_message|send_message)$' -and -not $c.input.live_status) { $sent = [string]$c.input.text + [string]$c.input.message; if ($sent) { $texts += "(sent to the Project) $sent" } }
+            }
+          }
         }
         foreach ($t in $texts) {
-          if ($role -eq 'user') { $t = ($t -replace '(?s)<system-reminder>.*?</system-reminder>', '').Trim(); if (-not $t) { continue } }   # the app puts its own notes in front of the person's words
-          if ($role -eq 'user' -and ($t -match '^\s*<' -or $t -match '^\s*# AGENTS\.md instructions')) { continue }   # app-inserted, not the person's words
-          if (-not $first -and $role -eq 'user') { $first = ($t -replace '\s+', ' ').Trim() }
-          $who = if ($role -eq 'user') { 'Owner' } else { "AI ($Kind)" }
-          [void]$body.AppendLine("**${who}:** $t").AppendLine()
+          if ($role -eq 'user') {
+            # The owner's own words, taken out of what the app wraps around them (12-27).
+            $ow = Get-OwnerWords $t
+            if ($ow.Other.Trim()) { $ox = $ow.Other.Trim(); if ($ox.Length -gt 1500) { $ox = $ox.Substring(0, 1500) + '...' }; [void]$body.AppendLine("**From another chat in the Project:** $ox").AppendLine() }
+            foreach ($it in $ow.Items) {
+              if ($it.Id) { if ($seenIds.ContainsKey($it.Id)) { continue }; $seenIds[$it.Id] = 1 }
+              if (-not $first -and -not $ow.Relay) { $first = ($it.Text -replace '\s+', ' ').Trim() }
+              [void]$body.AppendLine("**Owner:** $($it.Text)").AppendLine()
+            }
+            continue
+          }
+          [void]$body.AppendLine("**AI ($Kind):** $t").AppendLine()
         }
       }
     } finally { $reader.Dispose() }
@@ -139,7 +154,7 @@ if ($CatchUp) {
           if ($have -and $have.Length -eq $f.Length) { continue }   # already saved
           # The folder name can't tell "Book Club\x" from "Book Club x": the chat's own record says where it ran.
           $where = ''
-          foreach ($l in @(Get-Content -LiteralPath $f.FullName -TotalCount 40 -Encoding UTF8)) { if ($l -match '"cwd":"((?:[^"\\]|\\.)*)"') { $where = $Matches[1].Replace('\\', '\').TrimEnd('\'); break } }
+          foreach ($l in @(Get-Content -LiteralPath $f.FullName -TotalCount 40 -Encoding UTF8)) { if ($l -match '"cwd":"((?:[^"\\]|\\.)*)"') { $where = $Matches[1]; try { $where = [string](('"' + $where + '"') | ConvertFrom-Json) } catch { $where = $where.Replace('\\', '\') }; $where = $where.TrimEnd('\'); break } }
           if (-not ($where -ieq $proj -or $where.StartsWith($proj + '\', [StringComparison]::OrdinalIgnoreCase))) { continue }
           $dest = if ($have) { $have.FullName } else { Join-Path $dir ("claude_{0}_{1}.jsonl" -f $f.CreationTime.ToString('yyyy-MM-dd'), $id8) }
           try { Copy-Item -LiteralPath $f.FullName -Destination $dest -Force; (Get-Item -LiteralPath $dest).LastWriteTime = Get-Date } catch { Write-Err $dir "catch-up: $($f.Name): $($_.Exception.Message)" }
@@ -150,7 +165,7 @@ if ($CatchUp) {
       foreach ($s in @(Get-ChildItem -LiteralPath $dir -File -Filter '*.jsonl' | Where-Object { $_.Name -match '^(claude|codex)_' })) {
         if ($Current -and $s.BaseName.EndsWith('_' + $Current.Substring(0, [Math]::Min(8, $Current.Length)))) { continue }
         $md = [IO.Path]::ChangeExtension($s.FullName, '.md')
-        if ((Test-Path -LiteralPath $md) -and (Get-Item -LiteralPath $md).LastWriteTime -ge $s.LastWriteTime) { continue }
+        if ((Test-Path -LiteralPath $md) -and (Get-Item -LiteralPath $md).LastWriteTime -ge $s.LastWriteTime -and -not ($Redo -and $s.Name -like 'claude_*')) { continue }
         if ($s.Name -like 'codex_*') { Convert-Chat $s.FullName $md 'Codex' 'imported from Codex' } else { Convert-Chat $s.FullName $md 'Claude' 'caught up when the next chat started' }
         $n++
       }
@@ -229,6 +244,12 @@ try {
   }
   (Get-Item -LiteralPath $dest).LastWriteTime = Get-Date   # a copy keeps the source's time; the 30-minute check needs ours
   Start-Bg @('-Extract', "`"$dest`"", '-Out', "`"$([IO.Path]::ChangeExtension($dest, '.md'))`"", '-Kind', 'Claude', '-Why', "`"$why`"")
+  if ($ev -eq 'SessionEnd') {
+    # The day's work is backed up and searchable the same day (12-27), and this chat's small notes in the temp folder go.
+    try { Start-NvBackup $cwd 'a chat ended' -AtEnd } catch { Write-Err $dir "backup at the end of a chat: $($_.Exception.Message)" }
+    try { Start-Process -FilePath 'powershell' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'find_v1.ps1')`"", '-Project', (Format-NvArg $cwd), '-Index') } catch {}
+    foreach ($k in 'first', 'said', 'rules', 'plan') { $cf = Get-ChatFile $k $sid; if ($cf -and [IO.File]::Exists($cf)) { try { [IO.File]::Delete($cf) } catch {} } }
+  }
   if ($ev -eq 'PreCompact') {
     # A backup too, with this chat in it (12-25): in the background, at most every 30 minutes.
     try { Start-NvBackup $cwd 'before a chat was condensed' -BeforeCondense } catch { Write-Err $dir "backup before condensing: $($_.Exception.Message)" }

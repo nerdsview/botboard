@@ -80,6 +80,7 @@ if (-not $root) {
     $age = ((Get-Date).Date - ([datetime]$b.when).Date).Days; $zf = [string]$b.file; $opens = $false
     if ($zf -and (Test-Path -LiteralPath $zf)) { try { Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead($zf); $opens = ($z.Entries.Count -gt 0); $z.Dispose() } catch {} }
     if (-not $opens) { Say 'FIX' "The newest backup is gone or won't open ($zf); leave it where it is -> run: $doBk" }
+    elseif (@(@($b.needs) | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path (Split-Path $zf -Parent) $_)) }).Count) { Say 'FIX' "An older backup that holds big files the newest one leaves out is gone -> run (it puts them in again): $doBk" }
     elseif ($b.partial) { Say 'FIX' "The newest backup is not complete: $($b.skipped) files are missing from it (in use, unreadable, or online-only while offline) -> close other programs, set the folder to `"Always keep on this device`" if it syncs, then run: $doBk" }
     elseif ($age -gt 3) { Say 'NOTE' "The newest backup is $age days old. One is made on each day you use BotBoard here." }
     else { Say 'OK' "Backup: $(if ($age -le 0) { 'today' } elseif ($age -eq 1) { 'yesterday' } else { "$age days ago" }), and it opens. In $(Split-Path $zf -Parent)" }

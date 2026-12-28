@@ -1,0 +1,82 @@
+version 0.2.0
+AGENTS.md|*|1fde3b001563be8c|0.1.3
+AGENTS.md|*|327382952962cb48|0.2.0
+AGENTS.md|*|988b96fde544a5e9|0.1.0
+CLAUDE.md|*|445a3d6036b0fde0|0.1.0
+CLAUDE.md|*|e6a3193379cba563|0.2.0
+home_base\CATCH_UP.md|*|d4e4e24703921094|0.1.0
+home_base\CATCH_UP.md|{}|0aa13c2280cfc071|0.1.0
+home_base\CATCH_UP.md|{}|18cdf98ba3d7d484|0.1.0
+home_base\CATCH_UP.md|{}|2c377c5a8c177863|0.1.0
+home_base\CATCH_UP.md|{}|9bacb392e3b2573b|0.1.0
+home_base\CATCH_UP.md|{}|f5bcae3e6612c912|0.1.0
+home_base\DECISIONS.md|*|780b72f12d9a130c|0.1.0
+home_base\DECISIONS.md|{}|299a2e7f90d2abcb|0.1.0
+home_base\DECISIONS.md|{}|38031db94cb72a1c|0.1.0
+home_base\DECISIONS.md|{}|42b7b0d72a2d4928|0.1.0
+home_base\DECISIONS.md|{}|72550b8e748b8cc7|0.1.0
+home_base\Drop here\README.md|*|3fc82f979208ac2f|0.2.0
+home_base\FOLLOW_UPS.md|*|3218c41055d4b259|0.1.0
+home_base\FOLLOW_UPS.md|{}|1b5db455785f3727|0.1.0
+home_base\Helpers\_New helper.md|*|29fbd13a003a528e|0.1.0
+home_base\Helpers\_New helper.md|{}|19e9cae9f19ae871|0.1.0
+home_base\Helpers\_New helper.md|{}|4d573dc52ea9eae1|0.1.0
+home_base\Helpers\_New helper.md|{}|6018803574eab701|0.1.0
+home_base\Helpers\_New helper.md|{}|93068b7f4ddec3d8|0.1.0
+home_base\Helpers\_New helper.md|{}|bdfbd2bffef62297|0.1.0
+home_base\Helpers\_New helper.md|{}|cb383a34f9b74f43|0.1.0
+home_base\Helpers\README.md|*|50c72df875c71f42|0.1.0
+home_base\Helpers\Reviewer.md|*|1b5c416058c69245|0.1.0
+home_base\How we do things\README.md|*|20519fec46346919|0.1.0
+home_base\How we do things\Storing information.md|*|1ca386261cbc7621|0.1.0
+home_base\How we do things\What chats can do here.md|*|8f2bcbd357dec80c|0.1.3
+home_base\How we do things\What chats can do here.md|{}|29e13b6d63899176|0.1.3
+home_base\LESSONS.md|*|07cbdd6f35331212|0.1.0
+home_base\LESSONS.md|{}|3c424c06222ebecd|0.1.0
+home_base\LESSONS.md|{}|72550b8e748b8cc7|0.1.0
+home_base\LESSONS.md|{}|93478eafc53ece85|0.1.0
+home_base\MADE.md|*|8251e2beba102181|0.2.0
+home_base\MADE.md|*|fe2b4dcd3a813311|0.1.0
+home_base\MADE.md|{}|40298b54089668c7|0.1.0
+home_base\MADE.md|{}|410b6cdc74f9bb3e|0.2.0
+home_base\PLAN.md|*|eb99ed9a1cf926f7|0.1.0
+home_base\PLAN.md|*|f0287ce93a7b372e|0.2.0
+home_base\PLAN.md|{}|690dc03c640eb544|0.1.0
+home_base\PLAN.md|{}|88b2fd1c846eef61|0.1.0
+home_base\PLAN.md|{}|a1c1d38a6cf69e4c|0.1.0
+home_base\PLAN.md|{}|aefaa23a9966804f|0.1.0
+home_base\PROJECT_WORDS.md|*|3733eb8031dc92b9|0.1.0
+home_base\PROJECT_WORDS.md|{}|44c413a801215ec7|0.1.0
+home_base\RULED_OUT.md|*|22951f9dc9f0732c|0.1.0
+home_base\RULED_OUT.md|{}|8a0dd075c4e00076|0.1.0
+home_base\Rules\2 When the owner decides or tells you something.md|*|3ad473eb7d3f7772|0.2.0
+home_base\Rules\2 When the owner decides or tells you something.md|*|58173c179d5d88d7|0.1.0
+home_base\Rules\3 Before and during a job.md|*|0547f0e348d12123|0.1.0
+home_base\Rules\3 Before and during a job.md|*|8f3aa893e2c6a760|0.2.0
+home_base\Rules\3 Before and during a job.md|*|c8f14884e1f18469|0.1.3
+home_base\Rules\4 Before you change anything.md|*|6ab9902ac0d8fc40|0.1.0
+home_base\Rules\5 When you report a fact or a result.md|*|2dececffc840cfa7|0.2.0
+home_base\Rules\5 When you report a fact or a result.md|*|610ebfa24b1be95d|0.1.3
+home_base\Rules\5 When you report a fact or a result.md|*|b2f33c709425b9fe|0.1.0
+home_base\Rules\6 When something looks wrong.md|*|1dc836dfce96420e|0.1.0
+home_base\Rules\7 When you stop.md|*|2733849942d92441|0.1.0
+home_base\SOURCES.md|*|03b8a624e2f128d8|0.1.3
+home_base\SOURCES.md|*|ad3c6c1e1ce84759|0.1.0
+home_base\SOURCES.md|{}|4cbde22d015038a8|0.1.0
+home_base\SOURCES.md|{}|a4cfa4e93848a3ab|0.1.0
+home_base\SOURCES.md|{}|d058b7d5fcf0b631|0.1.3
+home_base\START_PAGE.md|## Always ask first|64a75ec7f7485bec|0.2.0
+home_base\START_PAGE.md|## Always ask first|ab7c4d8e1f8daa6e|0.1.0
+home_base\START_PAGE.md|## Before you work, read|93b47ad565e85a7c|0.1.0
+home_base\START_PAGE.md|## Before you work, read|9dbacfeeedc9fba2|0.2.0
+home_base\START_PAGE.md|## Before you work, read|b2608ecfabf62bac|0.1.3
+home_base\START_PAGE.md|## Every reply|33d2534c0aef7e89|0.2.0
+home_base\START_PAGE.md|## Every reply|79aa02578724d1d1|0.1.0
+home_base\START_PAGE.md|## Every reply|ca97ff2c3b11dc7e|0.1.3
+home_base\START_PAGE.md|## Plan first, build when they say so|3197bf10206dca6f|0.2.0
+home_base\START_PAGE.md|*|5be98b106a739a37|0.2.0
+home_base\START_PAGE.md|*|aed8cbabb5d60d07|0.1.0
+home_base\START_PAGE.md|*|cb7482e0a8d817ae|0.1.3
+home_base\WAITING.md|*|2b1eb19b35aa976c|0.2.0
+home_base\WAITING.md|*|622c94406ffcc42b|0.1.3
+home_base\WAITING.md|{}|abcc1b95aa83ff36|0.1.3

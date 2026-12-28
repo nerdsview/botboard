@@ -4,10 +4,11 @@
 #   turn_on_v1.ps1 -Project "<folder>" -Off     off for this project. The Bot Board folder and everything in it stay.
 #   turn_on_v1.ps1 -Project "<folder>" -Off -Pages   also moves our AGENTS.md and CLAUDE.md out of the project folder, into
 #                                               BotBoard\off\ (they tell every AI to use the Bot Board). On again puts them back.
+#   turn_on_v1.ps1 -Project "<folder>" -Separate   on, even though a folder above it has a Bot Board of its own
 #   turn_on_v1.ps1 -List                        the projects it is on for
 # It changes one file, <project>\.claude\settings.local.json (the project's own, this computer only), keeps everything
 # else in it, and keeps a copy of how it was. PowerShell 5.1; ASCII-only.
-param([string]$Project, [switch]$Off, [switch]$Pages, [switch]$List)
+param([string]$Project, [switch]$Off, [switch]$Pages, [switch]$List, [switch]$Separate)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'nv_common.ps1')
 $utf8 = New-Object Text.UTF8Encoding $false
@@ -24,6 +25,16 @@ try {
   if (-not (Test-Path -LiteralPath $Project -PathType Container)) { throw "there is no folder $Project" }
   $Project = (Get-Item -LiteralPath $Project -Force).FullName
   if ($Project.Length -gt 3) { $Project = $Project.TrimEnd('\') }
+
+  # A folder inside a project that already has a Bot Board: a second one there would split the notes in two (audit 12-28).
+  $hasBoard = Test-Path -LiteralPath (Join-Path $Project 'BotBoard\START_PAGE.md')
+  if (-not $Off -and -not $Separate -and -not $hasBoard) {
+    $up = Split-Path $Project -Parent
+    while ($up) {
+      if (Test-Path -LiteralPath (Join-Path $up 'BotBoard\START_PAGE.md')) { throw "this folder is inside $up, which already has a Bot Board. Open the chat in $up instead. (A separate project after all? Run this again with -Separate.)" }
+      $up = Split-Path $up -Parent
+    }
+  }
 
   # Where the add-on is: the folder with the marketplace file, above this script, or the installed place.
   $addon = $null
@@ -83,7 +94,11 @@ try {
   if ($Off) { "BotBoard is off for $Project, from the next chat there. Its Bot Board folder and files are still there." }
   else {
     "BotBoard is on for $Project, from the next chat opened in that folder."
-    "Setup steps to follow now: $(Join-Path (Split-Path $PSScriptRoot -Parent) 'skills\setup\SKILL.md')"
+    # Its own Bot Board is there already (turned on again, or the project was moved): setting it up again would copy blank pages over the notes.
+    $half = $false; if ($hasBoard) { try { $half = (Read-NvText (Join-Path $Project 'BotBoard\START_PAGE.md')).Contains('{PURPOSE_ONE_SENTENCE}') } catch {} }
+    if ($hasBoard -and -not $half) { "ALREADY SET UP: this folder has a Bot Board with notes in it. Don't run setup and never copy pages over it. Tell the owner to open a new chat in this folder." }
+    elseif ($half) { "SETUP STOPPED HALFWAY here. Don't copy the pages again: go on from BotBoard\setup_progress.md, with $(Join-Path (Split-Path $PSScriptRoot -Parent) 'skills\setup\SKILL.md')" }
+    else { "Setup steps to follow now: $(Join-Path (Split-Path $PSScriptRoot -Parent) 'skills\setup\SKILL.md')" }
   }
 } catch { "PROBLEM: $($_.Exception.Message)"; exit 1 }
 exit 0

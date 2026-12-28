@@ -1,11 +1,11 @@
-# BotBoard 0.1: start here
+# BotBoard 0.2: start here
 
 **What it is:** a Bot Board for your project. Every AI chat works from it: it keeps your decisions, the ideas you
 dropped, lessons, notes between chats and every chat itself, and asks before risky steps.
 
 **What the safety check covers:** file changes and commands on this computer, and sending through connected apps. It knows
 the common ways to delete or send, not every possible one. It keeps a copy of files before Claude changes them; for a change to
-more than 200 files at once, it asks first instead. It does **not** watch clicks or typing in a web browser; there,
+more than 200 files at once, it asks first instead, and files over 100 MB aren't copied. It does **not** watch clicks or typing in a web browser; there,
 the AI follows the same written rules only.
 
 **You need:** the Claude desktop app (Windows for now) and a paid Claude plan. This is an early version: start with a project
@@ -50,7 +50,8 @@ the safety check and chat saving are off.
 - **"Check my setup"** finds what isn't working and fixes what it can.
 
 **Tips:**
-- **"Did we already try this?"** It searches every saved chat (from any AI), your decisions and dropped ideas, and
+- **It plans first, and builds when you say so.** Say "build it" (or ask for one thing) when you're ready. Say "keep planning" any time.
+- **"Did we already try this?"** It searches every saved chat (Claude's and Codex's), your decisions and dropped ideas, and
   tells you what was tried, when, and how it went.
 - **"Make that a rule from now on."** It goes on your list of rules, and every new chat is handed that list.
 - **"Add that to lessons."** The mistake and its fix are written down; chats read lessons before similar work.
@@ -63,12 +64,29 @@ the safety check and chat saving are off.
 - **"Pick up where the last chat stopped."** It reads that note and the last saved chat, then carries on.
 - **"Message the other chat: tell it X."** Code-tab chats on one computer can message each other. Anything worth
   remembering also goes on the Bot Board.
-- **"Have Codex work on this too."** Other AIs read the same Bot Board.
-- Each chat writes its name on a job before starting it, so two chats never do the same job.
+- Each chat writes its name on a job before starting it, so two chats don't do the same job.
+
+## Add ChatGPT or Gemini
+
+They work on the same project by opening **the same folder**. A page BotBoard put there (`AGENTS.md`) sends them to your Bot Board, so
+they start with your plan, decisions and notes.
+
+- **ChatGPT:** in the ChatGPT desktop app, open **Codex** and open your project's folder. Say: "Catch me up."
+- **Gemini:** in the **Google Antigravity** app (it has a free plan), choose Create New Project, then Add Folder, and pick your project's
+  folder. Say: "Catch me up."
+- Websites and phone apps can't open the folder. Save what you made there in `BotBoard\Drop here`, and the next chat reads it.
+- They follow the same written rules, but the safety check works in Claude only. Give a job to one AI at a time.
+
+## In a Claude Project
+
+Set BotBoard up in the folder the Project works in. A Project's online chats only see the Project's own instructions, so setup offers
+to add BotBoard's part to them. Say yes, and they follow the same main rules. Forgot it? Say "Give my Project its
+BotBoard instructions."
 
 ## Update or remove
 
-- **Update:** paste the same install line again. Not sure you need to? Ask "Is there a newer BotBoard?"
+- **Update:** paste the same install line again. Your projects are brought up to date at their next chat: pages you never changed get the new
+  version (a copy of the old one is kept), and what you changed stays yours. Not sure you need to? Ask "Is there a newer BotBoard?"
 - **Turn it off for one project:** say "Turn off BotBoard here." It also offers to take out the two pages it added to
   the project folder (`AGENTS.md` and `CLAUDE.md`), which tell every AI to use the Bot Board.
 - **Remove:** in a Code chat, say "Remove the BotBoard add-on." Your Bot Board folders, saved chats and backups stay.
@@ -76,8 +94,11 @@ the safety check and chat saving are off.
 ## Privacy
 
 BotBoard keeps its files on this computer: in your project folder, in `Documents\BotBoard` (how you like to work) and in
-`Documents\BotBoard backups`. A backup is made on each day you use it, and before a long chat is condensed, with your saved chats in it.
-It keeps one a day for a week and one a week for a month, and skips one, with a message, if the drive is nearly full.
+`Documents\BotBoard backups`. While a chat is open, small notes about it, with your latest messages, are in Windows' own folder for temporary files. A backup is made on each day you use it, before a long chat is condensed, and when a chat ends with new work in it (if the last one is over three hours
+old), with your saved chats in it.
+It keeps one a day for a week and one a week for a month, and skips one, with a message, if the drive is nearly full. Big files that
+didn't change (5 MB and up) are kept once instead of in every backup; "Put it back" finds them.
+Want one zip with everything in it, to keep somewhere else? Say "Make a full backup."
 If your Documents folder is in OneDrive, those copies sync to OneDrive too.
 
 **Saved chats can hold private things.** A saved chat keeps everything the chat read, so if Claude opened a file with a password in

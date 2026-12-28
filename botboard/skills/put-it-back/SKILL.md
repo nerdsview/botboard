@@ -1,6 +1,6 @@
 ---
 name: put-it-back
-description: BotBoard undo. Use when the owner says "put it back", "undo that", "restore", or wants an earlier version of a file in a project with a Bot Board (a BotBoard folder).
+description: BotBoard undo. Use when the owner says "put it back", "undo that", "restore", "make a full backup", or wants an earlier version of a file in a project with a Bot Board (a BotBoard folder).
 ---
 
 # Put it back
@@ -25,4 +25,17 @@ every copy ("copy kept: <file> -> <copy>").
 4. **Say what you did:** "Put back `Drafts\chapter10.txt` as it was at 2:14 PM. Today's version is kept too."
 5. Add a catch-up note. Never delete copies.
 
-If no copy exists, say so plainly, and check the daily backups (`BotBoard\backup_status.json` names the newest; older ones sit beside it).
+## From a backup (no copy, a deleted folder, "everything as it was on Tuesday")
+
+No copy? Say so plainly, and look in the backups. Always use the restore step, never unzip by hand: big files that didn't change are in an
+earlier zip than the one you open, and the step brings those along. It only fills a new folder; the project isn't touched.
+1. `powershell -NoProfile -ExecutionPolicy Bypass -File "<..\..\scripts\restore_v1.ps1 from this file>" -Project "<project folder>" -List`
+   shows the backups, newest first; the date and time are in the name (`_2026-12-26_0914` = 9:14 AM that day).
+2. Get one file (`-File "Drafts\chapter10.txt"`, a `*` stands for anything) or everything (leave `-File` out) into a new folder, like
+   `<Documents>\BotBoard restored\<project> 2026-12-26`: the same command with `-To "<that folder>" -Zip "<name>"` instead of `-List`.
+   It says how many files came out, and which didn't: pass that on as it is.
+3. Show the owner what's there and ask what goes back. For each file that does: keep a copy of today's version first (as above), then copy
+   the old one over it. Never replace the whole project folder in one go.
+4. **One zip with everything in it** (to keep elsewhere, or to move to another computer): run `backup_v1.ps1` in the same scripts folder with
+   `-Project "<project folder>" -Force -Full`. It prints nothing: `BotBoard\backup_status.json` says if it worked (`ok`) and where the zip is (`file`).
+   Tell the owner both.

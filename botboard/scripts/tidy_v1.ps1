@@ -65,7 +65,7 @@ try {
   if ($allMb -gt 500) { $flags.Add("Kept copies take $allMb MB. Clear the oldest? Backups don't hold these copies, so cleared ones are gone for good.") }
 
   # 7. Pages grown past their caps.
-  $sw = Words (Join-Path $bb 'START_PAGE.md'); if ($sw -gt 800) { $flags.Add("The start page is $sw words (cap 800); every chat pays for it. Move detail into a read-when file?") }
+  $sw = Words (Join-Path $bb 'START_PAGE.md'); if ($sw -gt 950) { $flags.Add("The start page is $sw words (cap 950); every chat pays for it. Move detail into a read-when file?") }
   $nvHome = if ($env:NERDSVIEW_HOME) { $env:NERDSVIEW_HOME } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'BotBoard' }
   $aw = Words (Join-Path $nvHome 'About you.md'); if ($aw -gt 400) { $flags.Add("About you is $aw words (cap 400; every chat is handed it at its start). Merge or trim?") }
 
@@ -84,7 +84,7 @@ try {
   $nChats = @(Get-ChildItem -LiteralPath (Join-Path $bb 'saved_chats') -Filter *.jsonl -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $since }).Count
   $gAll = @(Lines (Join-Path $bb 'guard_log.txt') | Where-Object { $d = DateIn $_; $d -and $d -ge $since.Date })
   $nAsked = @($gAll | Where-Object { $_ -match ' asked: ' }).Count
-  $nCopies = @($gAll | Where-Object { $_ -match ' copy kept: ' }).Count
+  $nCopies = @($gAll | Where-Object { $_ -match '^\S+ \S+ copy kept: ' }).Count
   $nDec = @((Lines (Join-Path $bb 'DECISIONS.md')) | Where-Object { $_ -match '^## ' -and ($d = DateIn $_) -and $d -ge $since.Date }).Count
   $nLes = @((Lines (Join-Path $bb 'LESSONS.md')) | Where-Object { $_ -match '^## ' -and ($d = DateIn $_) -and $d -ge $since.Date }).Count
   $month = "Last 30 days: $nChats chats saved, $nCopies copies kept before changes, $nAsked risky steps stopped to ask you, $nDec decisions and $nLes lessons recorded."
