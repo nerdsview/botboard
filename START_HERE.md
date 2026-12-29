@@ -8,7 +8,8 @@ the common ways to delete or send, not every possible one. It keeps a copy of fi
 more than 200 files at once, it asks first instead, and files over 100 MB aren't copied. It does **not** watch clicks or typing in a web browser; there,
 the AI follows the same written rules only.
 
-**You need:** the Claude desktop app (Windows for now) and a paid Claude plan. This is an early version: start with a project
+**You need:** the Claude desktop app (Windows for now) and a paid Claude plan. **Nothing else to install:** no Python, Git or Node. BotBoard uses what's
+already in Windows, and setup makes every page it needs. This is an early version: start with a project
 you have a copy of, on your own computer rather than a work or school one.
 
 **Stuck, or something looks wrong?** Write to us at https://nerdsview.com/contact/ (or reply to your
@@ -20,7 +21,7 @@ welcome email, if you got one) and say what you see. A screenshot helps.
    new? Make an empty folder for it and start the chat there.
 2. **Copy this line, paste it into the chat and press Enter:**
 
-   > Install BotBoard: download https://github.com/nerdsview/botboard/releases/latest/download/BotBoard_addon.zip to my Downloads folder, unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it.
+   > Install BotBoard: download https://github.com/nerdsview/botboard/releases/latest/download/BotBoard_addon.zip to my Downloads folder, unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it. If this chat can't save files on my own PC, and can't start Claude Code there, don't pretend to do it: tell me this chat can't install BotBoard, and that I need to open the Claude desktop app on my Windows PC, go to the Code tab, start a chat in my project's folder and paste this line there.
 
 3. Click **Allow** when Claude asks. Once it's installed, it asks to set up your project in that folder: say **yes** and answer
    a few short questions.
@@ -57,7 +58,12 @@ the safety check and chat saving are off.
 - **"Add that to lessons."** The mistake and its fix are written down; chats read lessons before similar work.
 - **"Use this website as a source."** It goes on your project's list of outside sources. When something needs looking up, every chat
   starts with the same ones, and writes down what it found so it isn't looked up twice.
+- **"Be the Manager."** Every project has three helpers. Open a new chat and call on one: the **Manager** keeps the plan and says what's next, the
+  **Admin** keeps the Bot Board tidy, the **Reviewer** gives a second opinion with fresh eyes.
 - **"Make me a helper for X."** You get a job card (say, a Fact-checker) any chat can take on: "Be the Fact-checker."
+- **"More."** Answers are short; this gets you the details.
+- **"How sure: 3/5"** ends the answer to a hard question, with why and what would raise it. It counts what was checked, not how sure the AI
+  feels. Low, or a big choice? It offers a second opinion.
 
 **Chats working together:**
 - **"Leave a note for the next chat."** Every chat reads the newest note first.
@@ -71,11 +77,27 @@ the safety check and chat saving are off.
 They work on the same project by opening **the same folder**. A page BotBoard put there (`AGENTS.md`) sends them to your Bot Board, so
 they start with your plan, decisions and notes.
 
-- **ChatGPT:** in the ChatGPT desktop app, open **Codex** and open your project's folder. Say: "Catch me up."
-- **Gemini:** in the **Google Antigravity** app (it has a free plan), choose Create New Project, then Add Folder, and pick your project's
-  folder. Say: "Catch me up."
+**In a Claude chat in your project's folder, say "How do I add ChatGPT?"** (or Gemini). It opens the ChatGPT app on your folder with a
+message typed in, or gives you the message to paste. Press send, and look at the first line of the answer:
+- **LINKED**, with your project's name and the date of your newest note: it's reading your Bot Board.
+- **NOT LINKED:** that chat can't open your folder. It says why, and what to do.
+- **Neither?** Don't trust what it says about your project. It may be guessing from an older chat.
+
+You need that AI's own app and account; nothing else. By hand: in the **ChatGPT** app, choose **Codex**, click Add new project and pick your project's folder. For Gemini, use the **Google Antigravity**
+app (it has a free plan): Create New Project, then Add Folder.
 - Websites and phone apps can't open the folder. Save what you made there in `BotBoard\Drop here`, and the next chat reads it.
 - They follow the same written rules, but the safety check works in Claude only. Give a job to one AI at a time.
+
+## Not working? Why, and how to fix it
+
+| What you see | Why | Fix |
+|---|---|---|
+| You paste the install line and Claude says it can't, or only talks about it | That chat is online (a website, a phone, or the app's normal chat), so it can't reach your PC | On your PC, open the Claude app, go to the **Code** tab, start a chat in your project's folder and paste it there |
+| "Set up my project" gets a general answer about projects | BotBoard isn't installed yet, or it's the same kind of online chat | The same: the **Code** tab on your PC. Not installed yet? Paste the install line there first |
+| A chat doesn't know your project | It was started in another folder, or online | Start a new chat in the project's main folder, and say "Check my setup" |
+| ChatGPT or Gemini talks about your project, but its first line isn't LINKED | It can't open the folder, and may be guessing | Say "How do I add ChatGPT?" in a Claude chat in the folder, and use a **new** chat in the app it names. An old chat can't be switched over |
+| It installs, but new chats don't mention BotBoard, on a work or school PC | Some of them block the small programs it runs on | Use your own PC, or ask whoever looks after that one |
+| You're on your phone | Phone chats can't open the folder by themselves | Do this part at your PC, or use a Claude Project with BotBoard's instructions in it, while your PC is on |
 
 ## In a Claude Project
 

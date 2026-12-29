@@ -9,8 +9,13 @@ each step. So never install or enable `nerdsview` yourself.
 
 ## Installing or updating
 
-**Is this chat running online** (a cloud chat, not on the person's own computer)? Then BotBoard can't get onto their PC from here. Say: "This chat runs
-online. On your PC, open the Claude desktop app, go to the Code tab, start a chat in your project's folder, and paste the line there." Then stop.
+**Is this chat running online** (a cloud chat, not on the person's own computer)? Then BotBoard can't get onto their PC from here. If you can start
+Claude Code on their PC (a Claude Project often can), do the steps there. If not, say: "This chat can't install BotBoard, because it runs online and can't
+reach your PC. On your PC, open the Claude desktop app, go to the Code tab, start a chat in your project's folder, and paste the line there." Then stop.
+
+**Not Claude?** (ChatGPT, Codex, Gemini or another AI.) Install nothing. Say: "BotBoard is installed from Claude, because its safety check and chat saving
+run there. On your PC, open the Claude desktop app, go to the Code tab, start a chat in your project's folder, and paste the line there. After that, this
+app can work on the same project: say 'How do I add ChatGPT?' in that Claude chat." Then stop.
 
 **On a Mac (or Linux)?** Check first. BotBoard's own steps are Windows programs, so stop before downloading or installing anything and say:
 "BotBoard works on Windows PCs for now. A Mac version is planned. I haven't installed anything."

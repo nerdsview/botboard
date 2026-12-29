@@ -11,7 +11,7 @@ $n = @{ OK = 0; FIX = 0; NOTE = 0 }
 function Say([string]$k, [string]$t) { $script:n[$k]++; Write-Output ("{0,-4} {1}" -f $k, $t) }
 function Read-Json([string]$f) { if (-not (Test-Path -LiteralPath $f)) { return $null }; try { return ([IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json) } catch { return $null } }
 $turnOn = Join-Path $PSScriptRoot 'turn_on_v1.ps1'
-$installLine = 'Install BotBoard: download https://github.com/nerdsview/botboard/releases/latest/download/BotBoard_addon.zip to my Downloads folder, unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it.'
+$installLine = 'Install BotBoard: download https://github.com/nerdsview/botboard/releases/latest/download/BotBoard_addon.zip to my Downloads folder, unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it. If this chat can''t save files on my own PC, and can''t start Claude Code there, don''t pretend to do it: tell me this chat can''t install BotBoard, and that I need to open the Claude desktop app on my Windows PC, go to the Code tab, start a chat in my project''s folder and paste this line there.'
 
 # 1. The program itself.
 $ver = ''

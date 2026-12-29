@@ -1,6 +1,6 @@
 ---
 name: setup
-description: BotBoard setup. Use when the person says "Set up my project", "Continue setup", "Show my setup", "Catch me up", "How do I add ChatGPT?" (or Gemini, or another AI), "Give my Project its BotBoard instructions", or asks to start using BotBoard on a project. Creates or opens the project's Bot Board (a BotBoard folder inside the project folder).
+description: BotBoard setup. Use when the person says "Set up my project", "Continue setup", "Show my setup", "Catch me up", "How do I add ChatGPT?" or "Link ChatGPT" (or Gemini, or another AI), or passes on a NOT LINKED answer, "Give my Project its BotBoard instructions", or asks to start using BotBoard on a project. Creates or opens the project's Bot Board (a BotBoard folder inside the project folder).
 ---
 
 # BotBoard setup
@@ -116,8 +116,10 @@ Only after the questions above are answered or skipped: what they say goes into 
    the project is (its parts, stages, topics); they can change them any time. Write them exactly like
    `**Tags:** books, hosts, snacks. (Suggested at setup, unconfirmed.)`: commas between tags, the note after the
    full stop, never inside the list. (It replaces `{TAGS_5_TO_10}.` with its full stop; the sentence after it stays.)
-   **Helper cards:** the only card that comes with the copy is `Helpers\Reviewer.md` (used by the review step). Don't offer helpers during setup: a
-   new project doesn't need them yet. If the owner names one themselves, set it up with the helpers step.
+   **Helper cards:** Manager, Admin and Reviewer come with the copy. Don't offer more during setup; if the owner names one themselves, set it
+   up with the helpers step.
+   **The project's name** is its own (never "BotBoard" or "Project"). The person has others (`turn_on_v1.ps1 -List` shows their folders) and
+   one has the same name? Add a word that tells them apart: "Garden, front" and "Garden, back".
 2. **A project already under way:** from what they confirmed in section 2, and the rest of the folder (and any old chats they point
    you to; never import everything, and nothing they said to ignore), write in: decisions, open work, project words, materials (in
    `SOURCES.md`; mark as "original, never edit" only what they were given or can't make again, like photos, scans, letters or interviews.
@@ -162,13 +164,14 @@ line comes from it. Delete nothing; keep `setup_progress.md`.
 > **Private:** saved chats keep everything a chat reads, passwords too. Take care who you share the folder with.
 > **My guesses, not confirmed:** <up to three, or leave this line out>
 > **Other AIs:** ChatGPT and Gemini can work on this too. Say "How do I add ChatGPT?" when you want that.
+> **Your helpers:** Manager (the plan), Admin (tidying) and Reviewer (a second opinion). Open a new chat here and say "Be the Manager" any time.
 >
 > **Next: open a new chat in this folder and say "Catch me up."** BotBoard is on from that chat. Always start chats from this folder.
 
 **In a Claude Project**, the last paragraph is this instead, and part 5b follows a yes:
 > **Next: shall I give this Project its BotBoard instructions?** Then its online chats follow the same main rules, and work on your files starts on your computer.
 
-That is the whole message: nothing after the last line. No helpers, no tips list, no second next step, no extra files. If something
+That is the whole message: nothing after the last line. No other helpers, no tips list, no second next step, no extra files. If something
 failed or wasn't checked, say it in one line above "Next".
 
 **A purpose they didn't confirm** goes in `WAITING.md` as one row ("Is this the purpose: ...?"), so it's asked once and not forgotten.
@@ -189,11 +192,19 @@ A Project's online chats never see this add-on. They get only the Project's own 
 
 ## 5c. "How do I add ChatGPT?" (or Gemini, or another AI)
 
-They all work in the same folder, and `AGENTS.md` there sends them to the Bot Board. One AI at a time on the same job. Give only the part they asked for:
-- **ChatGPT:** install the ChatGPT desktop app, open **Codex** in it, and open the folder <project folder>. Then say "Catch me up."
-- **Gemini:** install **Google Antigravity** (it has a free plan), choose Create New Project, then Add Folder, and pick <project folder>. Then say
-  "Catch me up."
-- **Another AI:** any app that can open a folder on this computer works. Have it read `BotBoard\START_PAGE.md` first.
+They all work in the same folder, and `AGENTS.md` there sends them to the Bot Board. One AI at a time on the same job.
+1. Run `powershell -NoProfile -ExecutionPolicy Bypass -File "<scripts>\link_ai_v1.ps1" -Project "<folder>" -For ChatGPT` (or `Gemini`, or `Other`). It prints the
+   message for that AI, with their folder filled in. Give it word for word, in one block to copy. Never shorten it: it is what makes a chat that can't open
+   the folder say so instead of guessing.
+2. **ChatGPT, and they're at this computer?** Offer to open it. With a yes, add `-Open`: the ChatGPT app opens on the folder with the message typed in. They click
+   Trust folder if it asks, and send. You never click or send it for them. On their phone? Say this part waits until they're at the computer.
+3. **By hand:** ChatGPT: the desktop app (not "ChatGPT Classic"), choose **Codex**, Add new project, pick the folder. Gemini: **Google Antigravity** (it has a free
+   plan), Create New Project, then Add Folder.
+4. **Tell them what to look for:** the first line says **LINKED**, this project's name and the date of the newest note. Compare the date with the top of
+   `CATCH_UP.md`. Another project's name? The app has the wrong folder open.
+   - **NOT LINKED, or neither word:** that chat can't open the folder. It runs online, on a phone, or was started elsewhere. Say which, give the fix in one or two steps, and
+     say an old chat can't be switched over: it has to be a new one, in the folder. Anything it said about the project may be a guess.
+- **"Set up my project" or the install line pasted into ChatGPT or Gemini?** BotBoard is set up from Claude once; then they can join.
 - Websites and phone apps can't open the folder. What they make can still count: save it in `BotBoard\Drop here`, and the next chat picks it up.
 - They follow the same written rules, but the safety check and chat saving are Claude's only. (Codex chats are saved too.)
 - Button names in these apps change: if one isn't there, look it up on that company's help pages, and say what you found.

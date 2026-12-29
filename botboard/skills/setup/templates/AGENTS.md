@@ -25,8 +25,10 @@ copies and saves the chat; the rest below is still yours to do. Otherwise, all o
   `powershell -NoProfile -ExecutionPolicy Bypass -File BotBoard\tools\save_v2.ps1 -ImportCodex -Project .`
   (Codex; other AIs skip this line).
 
-**Can't run programs or reach this folder in this chat?** Say it once, in a few words. Without the search step, look through
-`BotBoard\INDEX.md` and the pages yourself. End with a list headed "For the Bot Board" of what still needs writing down. The next chat
+**Can't open the `BotBoard` folder in this chat?** Make that the first line of your reply, with why and the fix: "Not linked: this chat can't open your
+project folder. On your computer, start a new chat in that folder (Claude: Code tab. ChatGPT: Codex. Gemini: Antigravity)." Then say nothing about
+the project from memory or a guess.
+**Can't run programs here?** Say it once, in a few words. Without the search step, look through `BotBoard\INDEX.md` and the pages yourself. End with a list headed "For the Bot Board" of what still needs writing down. The next chat
 that can open the folder does the rest: the search list, copies and backups aren't the owner's job.
 
 When something from the Bot Board changes your answer, say so in a few plain words ("From your Bot Board: ..."),

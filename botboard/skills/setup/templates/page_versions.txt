@@ -1,4 +1,5 @@
-version 0.2.0
+version 0.2.1
+AGENTS.md|*|02f98f80e985419f|0.2.1
 AGENTS.md|*|1fde3b001563be8c|0.1.3
 AGENTS.md|*|327382952962cb48|0.2.0
 AGENTS.md|*|988b96fde544a5e9|0.1.0
@@ -25,7 +26,12 @@ home_base\Helpers\_New helper.md|{}|6018803574eab701|0.1.0
 home_base\Helpers\_New helper.md|{}|93068b7f4ddec3d8|0.1.0
 home_base\Helpers\_New helper.md|{}|bdfbd2bffef62297|0.1.0
 home_base\Helpers\_New helper.md|{}|cb383a34f9b74f43|0.1.0
+home_base\Helpers\Admin.md|*|595478ab7a98ae8f|0.2.1
+home_base\Helpers\Admin.md|*|e0f1efadfb533806|0.2.1
+home_base\Helpers\Manager.md|*|3de34cbf0eef11e1|0.2.1
+home_base\Helpers\Manager.md|*|ac7ba5e6305ef845|0.2.1
 home_base\Helpers\README.md|*|50c72df875c71f42|0.1.0
+home_base\Helpers\README.md|*|6795b362d255ea1c|0.2.1
 home_base\Helpers\Reviewer.md|*|1b5c416058c69245|0.1.0
 home_base\How we do things\README.md|*|20519fec46346919|0.1.0
 home_base\How we do things\Storing information.md|*|1ca386261cbc7621|0.1.0
@@ -56,6 +62,7 @@ home_base\Rules\3 Before and during a job.md|*|8f3aa893e2c6a760|0.2.0
 home_base\Rules\3 Before and during a job.md|*|c8f14884e1f18469|0.1.3
 home_base\Rules\4 Before you change anything.md|*|6ab9902ac0d8fc40|0.1.0
 home_base\Rules\5 When you report a fact or a result.md|*|2dececffc840cfa7|0.2.0
+home_base\Rules\5 When you report a fact or a result.md|*|55bef16165113f2b|0.2.1
 home_base\Rules\5 When you report a fact or a result.md|*|610ebfa24b1be95d|0.1.3
 home_base\Rules\5 When you report a fact or a result.md|*|b2f33c709425b9fe|0.1.0
 home_base\Rules\6 When something looks wrong.md|*|1dc836dfce96420e|0.1.0
@@ -67,16 +74,19 @@ home_base\SOURCES.md|{}|a4cfa4e93848a3ab|0.1.0
 home_base\SOURCES.md|{}|d058b7d5fcf0b631|0.1.3
 home_base\START_PAGE.md|## Always ask first|64a75ec7f7485bec|0.2.0
 home_base\START_PAGE.md|## Always ask first|ab7c4d8e1f8daa6e|0.1.0
+home_base\START_PAGE.md|## Before you work, read|73cf9d0af12ba243|0.2.1
 home_base\START_PAGE.md|## Before you work, read|93b47ad565e85a7c|0.1.0
 home_base\START_PAGE.md|## Before you work, read|9dbacfeeedc9fba2|0.2.0
 home_base\START_PAGE.md|## Before you work, read|b2608ecfabf62bac|0.1.3
 home_base\START_PAGE.md|## Every reply|33d2534c0aef7e89|0.2.0
 home_base\START_PAGE.md|## Every reply|79aa02578724d1d1|0.1.0
 home_base\START_PAGE.md|## Every reply|ca97ff2c3b11dc7e|0.1.3
+home_base\START_PAGE.md|## Every reply|f14d210f5a09cc6a|0.2.1
 home_base\START_PAGE.md|## Plan first, build when they say so|3197bf10206dca6f|0.2.0
 home_base\START_PAGE.md|*|5be98b106a739a37|0.2.0
 home_base\START_PAGE.md|*|aed8cbabb5d60d07|0.1.0
 home_base\START_PAGE.md|*|cb7482e0a8d817ae|0.1.3
+home_base\START_PAGE.md|*|e110502ca5f970d4|0.2.1
 home_base\WAITING.md|*|2b1eb19b35aa976c|0.2.0
 home_base\WAITING.md|*|622c94406ffcc42b|0.1.3
 home_base\WAITING.md|{}|abcc1b95aa83ff36|0.1.3

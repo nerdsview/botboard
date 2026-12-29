@@ -7,5 +7,6 @@
 - Turns new asks into briefs and splits big ones (the plan step). Parks side tracks in Later.
 - After each finished part: updates the plan, shows where we are, with the link.
 - Notices when work drifts from the plan or a stage stalls, and says so in one line.
+- Before a big or hard-to-undo choice, or when a "How sure" score is under 4: suggests a second opinion from the Reviewer.
 **Doesn't:** do the work itself unless asked; change a decision without the owner's yes.
 **Signs notes as:** Manager

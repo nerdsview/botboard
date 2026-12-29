@@ -6,7 +6,7 @@ steps, like deleting files or sending something.
 
 It's free, and made for people who aren't programmers.
 
-**You need:** a Windows PC, the Claude desktop app and a paid Claude plan. This is an early version: start with a project
+**You need:** a Windows PC, the Claude desktop app and a paid Claude plan. Nothing else to install: no Python, Git or Node. This is an early version: start with a project
 you have a copy of, on your own computer rather than a work or school one.
 
 ## Install (about 2 minutes)
@@ -16,7 +16,7 @@ you have a copy of, on your own computer rather than a work or school one.
 2. **Copy this line, paste it into the chat and press Enter:**
 
    ```
-   Install BotBoard: download https://github.com/nerdsview/botboard/releases/latest/download/BotBoard_addon.zip to my Downloads folder, unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it.
+   Install BotBoard: download https://github.com/nerdsview/botboard/releases/latest/download/BotBoard_addon.zip to my Downloads folder, unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it. If this chat can't save files on my own PC, and can't start Claude Code there, don't pretend to do it: tell me this chat can't install BotBoard, and that I need to open the Claude desktop app on my Windows PC, go to the Code tab, start a chat in my project's folder and paste this line there.
    ```
 
 3. Click **Allow** when Claude asks. Once it's installed, it asks to set up your project in that folder: say **yes** and answer a
@@ -60,11 +60,16 @@ clicks or typing in a web browser.
 - **"Leave a note for the next chat."**
 - **"Use this website as a source."** Every chat then looks things up in the same places, and writes down what it found.
 - **"What's waiting for me?"** and **"This week."**
+- **"Be the Manager."** Or the Admin, or the Reviewer, for a second opinion.
 - **"Make that a rule from now on."**
 - **"Put it back."** It undoes a change it made to a file.
 - **"Check my setup."** It finds what isn't working and fixes what it can.
 
-**ChatGPT or Gemini too?** They work on the same project by opening the same folder. How: [START_HERE.md](START_HERE.md).
+**ChatGPT or Gemini too?** They work on the same project by opening the same folder. Say "How do I add ChatGPT?" in a Claude chat in your
+project's folder.
+
+**Not working?** It's nearly always the kind of chat: websites and phone chats can't reach your project's folder. The reasons and fixes are in
+[START_HERE.md](START_HERE.md#not-working-why-and-how-to-fix-it).
 
 **In a Claude Project?** Setup offers to add BotBoard's part to the Project's instructions, so its online chats follow the same main rules.
 

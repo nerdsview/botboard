@@ -14,18 +14,15 @@ about something needed now; anything worth remembering also goes on the Bot Boar
 
 1. Show what's there (the files in `BotBoard\Helpers\`, except `README.md` and `_New helper.md`).
 2. Suggest, in one short list, with a default:
-   - **Manager** (keeps the plan, says what's next) and **Admin** (keeps the Bot Board tidy): suggested for every
-     project.
-   - **Reviewer:** suggested once the project has jobs worth checking.
+   - **Manager** (keeps the plan, says what's next), **Admin** (keeps the Bot Board tidy) and **Reviewer** (a second opinion) come with
+     every project. One missing? Offer it.
    - **One or two project-specific helpers**, from what the project is and its tags. Examples: a novel ->
      **Editor**, **Continuity**; a business plan -> **Numbers**, **Researcher**; a house build -> **Budget**,
      **Schedule**; data that grows -> **Data**. Say why in a few words each.
-   > "Want helpers? I suggest **Manager** and **Admin**, plus **Continuity** for your timeline. Say which, or
-   > 'just those'."
-3. For each one the owner picks: **Manager** or **Admin**: copy its ready card from
-   `..\setup\templates\helper_cards\` (beside this skill's folder) into `BotBoard\Helpers\`. Any other: copy
-   `_New helper.md` to `<Name>.md` and fill it in (job, reads first, does, doesn't). **Reviewer** is always
-   there (the review step uses it). Add no card the owner didn't pick; adjust a card only if the owner asks.
+   > "You have **Manager**, **Admin** and **Reviewer**. I'd add **Continuity** for your timeline. Add it?"
+3. For each one the owner picks: **Manager**, **Admin** or **Reviewer** missing: copy its ready card from
+   `..\setup\templates\home_base\Helpers\` (beside this skill's folder) into `BotBoard\Helpers\`. Any other: copy
+   `_New helper.md` to `<Name>.md` and fill it in (job, reads first, does, doesn't). Add no card the owner didn't pick; adjust a card only if the owner asks.
 4. Show each new card in 3-4 lines. Changes need the owner's yes.
 5. Tell them how to use one, word for word:
    > "Open a new chat in this folder and say **Be the Manager**. Name the chat '<Project>: Manager' so you can

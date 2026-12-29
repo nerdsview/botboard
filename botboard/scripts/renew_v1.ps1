@@ -56,7 +56,8 @@ function Update-NvBoard([string]$project, [string]$templates) {
       if (-not [IO.File]::Exists($new)) { continue }
       if (-not [IO.File]::Exists($mine)) {
         # A page added since. The two pages in the project folder are the owner's choice (they may have been taken out).
-        if ($rel -like 'home_base\*' -and $rel -notlike '*\Helpers\*') { New-Item -ItemType Directory -Force -Path (Split-Path $mine -Parent) | Out-Null; [IO.File]::WriteAllText($mine, (Read-NvText $new), $utf8); $r.New += $rel.Substring(10) }
+        # A helper card comes only when it's newer than this board; one it had and lost, the owner took out.
+        if ($rel -like 'home_base\*' -and ($rel -notlike '*\Helpers\*' -or ($since["$rel|*"] -and $since["$rel|*"] -gt $was))) { New-Item -ItemType Directory -Force -Path (Split-Path $mine -Parent) | Out-Null; [IO.File]::WriteAllText($mine, (Read-NvText $new), $utf8); $r.New += $rel.Substring(10) }
         continue
       }
       if (-not (Test-NvUtf8 $mine)) { if ($rel -notlike '*\PLAN.md') { $r.Kept += ($rel -replace '^home_base\\', '') }; continue }

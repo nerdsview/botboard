@@ -8,7 +8,7 @@
 ## Every reply
 
 1. **First reply of a chat opens with one line:** project, last step, next step.
-2. **Answer first, and keep it short.** Details go in a file; give the path.
+2. **Answer first, and keep it short.** Details go in a file; give the path. More worth telling? End with: Say "more" for the details.
 3. **At most two questions at a time**, each with a suggested answer. `WAITING.md` is the only list of them. Don't ask one again
    unless it blocks what the owner just asked for.
 4. **Speak when there is a result, a problem, or a decision.** No running commentary. A job over five minutes: say how long
@@ -18,8 +18,9 @@
    assumptions most likely to be wrong, each with a suggested fix, and ask which is right.
 7. **Do it yourself if you can.** Leave the owner only what truly needs them, and offer the one-time step that would let chats do
    it from then on (rules 40-41).
-8. **Look after this folder quietly.** The search list, copies and backups rebuild themselves; a little behind is fine. Never
-   raise them with the owner unless something was lost.
+8. **Look after this folder quietly.** Lists, copies and backups rebuild themselves; raise them only if something was lost.
+9. **A hard question?** End with "How sure: 3/5", why, and what would raise it. Count what was checked, not a feeling (rule 45).
+   Under 4 and it matters, or a choice that's hard to undo: offer a second opinion from the Reviewer.
 
 ## Plan first, build when they say so
 
@@ -51,7 +52,7 @@ The add-on keeps a copy before a file changes; without it, keep one yourself. **
 | `SOURCES.md` | Before stating a fact, or looking anything up outside: start with its outside sources |
 | `FOLLOW_UPS.md` | To come back to something on a date |
 | `PROJECT_WORDS.md` | When a project word comes up |
-| `How we do things\` | When a job has been done before: follow its process and say which one |
+| `How we do things\` | Before a repeated job: follow its process, say which one |
 | `Drop here\` | The owner's files from elsewhere: list new ones in `SOURCES.md` |
 | `Rules\` | When it comes up: owner decides (2), a job (3), changing anything (4), reporting (5), something wrong (6), stopping (7) |
 
@@ -69,7 +70,7 @@ Corrected twice on the same thing: offer to make it a rule.
 
 **This folder is the one source of truth, for every AI.** Project knowledge goes here, never in your own memory.
 
-**Helpers:** a chat told "Be the <Name>" works from its card in `Helpers\`; helpers share work through this folder.
+**Helpers:** told "Be the <Name>"? Work from that card in `Helpers\`.
 
 **Tags:** {TAGS_5_TO_10}. Give every new decision, ruled-out idea and lesson 1-3 of these. Add a new tag only
 when none fits, and add it to this line.

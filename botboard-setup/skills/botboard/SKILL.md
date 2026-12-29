@@ -1,6 +1,6 @@
 ---
 name: botboard
-description: Starts BotBoard in a project. Use when the person says "Set up my project", "Set up BotBoard", "Turn on BotBoard here", "Turn off BotBoard here" or "Remove the BotBoard add-on"; and, in any chat, "Check my setup", "Is BotBoard working?", "Fix BotBoard" or "Is there a newer BotBoard?". If this chat began with a "BotBoard found" note, BotBoard is already on here, so use BotBoard's own "setup" skill for setup questions (but this one for "Check my setup").
+description: Starts BotBoard in a project. Use when the person says "Set up my project", "Set up BotBoard", "Turn on BotBoard here", "Turn off BotBoard here" or "Remove the BotBoard add-on"; and, in any chat, "Check my setup", "Is BotBoard working?", "Fix BotBoard", "Is there a newer BotBoard?" or "How do I link ChatGPT to my project?" (or Gemini). If this chat began with a "BotBoard found" note, BotBoard is already on here, so use BotBoard's own "setup" skill for setup questions (but this one for "Check my setup").
 ---
 
 # Start BotBoard in a project
@@ -13,6 +13,8 @@ not technical: plain words, one short line per step, no commands shown unless th
 `$b = if ($env:NERDSVIEW_HOME) { $env:NERDSVIEW_HOME } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'BotBoard' }; $c = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $env:USERPROFILE '.claude' }; $a = @((Join-Path $b 'addon'), (Join-Path $c 'plugins\marketplaces\botboard-local')) | Where-Object { Test-Path "$_\botboard\scripts\turn_on_v1.ps1" } | Select-Object -First 1; if ($a) { $a } else { 'False' }`
 
 If it says False: say "BotBoard's files are missing. Please install it again from the start page," and stop.
+**No PowerShell, or this chat runs online** (not on the person's own PC)? Don't act as if it worked. Say: "BotBoard can't start in this chat, because it
+runs online and can't reach your project's folder. On your PC, open the Claude app, go to the Code tab, start a chat in that folder and say it again there." Then stop.
 
 ## "Set up my project" or "Turn on BotBoard here"
 
@@ -38,6 +40,10 @@ If it says False: say "BotBoard's files are missing. Please install it again fro
    > **BotBoard is working here.** Your notes load in new chats, your chats are being saved, and the newest backup is from today and opens.
 4. Pass on a NOTE only if it matters to them. Never call something fixed until the second check says OK.
 5. A newer version is out: say so and offer to update now, with the install line the check printed.
+
+## "How do I link ChatGPT to my project?" (or Gemini, or a chat that answered NOT LINKED)
+
+Ask which project, unless they said or this folder has a `BotBoard` folder. Then follow part 5c of `<addon>\botboard\skills\setup\SKILL.md`.
 
 ## "Turn off BotBoard here"
 
