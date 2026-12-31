@@ -27,7 +27,14 @@ function Get-NvPartPrint($part) { return (Get-NvPrint ((@($part.Lines) | Where-O
 function Set-NvPage([string]$f, [string]$t) { $w = [IO.File]::GetLastWriteTime($f); $b3 = [IO.File]::ReadAllBytes($f); $bom = ($b3.Length -ge 3 -and $b3[0] -eq 239 -and $b3[1] -eq 187 -and $b3[2] -eq 191); [IO.File]::WriteAllText($f, $t, (New-Object Text.UTF8Encoding $bom)); try { [IO.File]::SetLastWriteTime($f, $w) } catch {} }
 
 # Is it UTF-8? A page saved another way (an old Notepad, Set-Content) would lose its accents when written back.
-function Test-NvUtf8([string]$f) { try { [void](New-Object Text.UTF8Encoding($false, $true)).GetString([IO.File]::ReadAllBytes($f)); return $true } catch { return $false } }
+function Test-NvUtf8([string]$f) {
+  # Opened the way Read-NvText does: a page open in Word can be read, and must not look "changed by someone" (review 12-29).
+  try {
+    $s = New-Object IO.FileStream($f, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)); $m = New-Object IO.MemoryStream
+    try { $s.CopyTo($m) } finally { $s.Dispose() }
+    [void](New-Object Text.UTF8Encoding($false, $true)).GetString($m.ToArray()); return $true
+  } catch { return $false }
+}
 
 # Can it be written right now?
 function Test-NvFree([string]$f) { try { [IO.File]::Open($f, 'Open', 'ReadWrite', 'ReadWrite').Dispose(); return $true } catch { return $false } }
@@ -56,8 +63,9 @@ function Update-NvBoard([string]$project, [string]$templates) {
       if (-not [IO.File]::Exists($new)) { continue }
       if (-not [IO.File]::Exists($mine)) {
         # A page added since. The two pages in the project folder are the owner's choice (they may have been taken out).
-        # A helper card comes only when it's newer than this board; one it had and lost, the owner took out.
-        if ($rel -like 'home_base\*' -and ($rel -notlike '*\Helpers\*' -or ($since["$rel|*"] -and $since["$rel|*"] -gt $was))) { New-Item -ItemType Directory -Force -Path (Split-Path $mine -Parent) | Out-Null; [IO.File]::WriteAllText($mine, (Read-NvText $new), $utf8); $r.New += $rel.Substring(10) }
+        # A helper card comes only when it's newer than this board; one it had and lost, or a board
+        # without the Helpers folder: the owner took them out.
+        if ($rel -like 'home_base\*' -and ($rel -notlike '*\Helpers\*' -or ([IO.Directory]::Exists((Join-Path $base 'Helpers')) -and $since["$rel|*"] -and $since["$rel|*"] -gt $was))) { New-Item -ItemType Directory -Force -Path (Split-Path $mine -Parent) | Out-Null; [IO.File]::WriteAllText($mine, (Read-NvText $new), $utf8); $r.New += $rel.Substring(10) }
         continue
       }
       if (-not (Test-NvUtf8 $mine)) { if ($rel -notlike '*\PLAN.md') { $r.Kept += ($rel -replace '^home_base\\', '') }; continue }

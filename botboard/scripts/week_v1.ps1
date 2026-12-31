@@ -1,5 +1,5 @@
 # BotBoard "This week" (12-25): what the Bot Board recorded in the last days, for the AI to write a short summary from.
-#   week_v1.ps1 -Project "<folder>" [-Days 7]
+#   week_v1.ps1 -Project "<folder>" [-Days 7]   (without -Days: the last 7 days, or the 7 before the newest note when that is older)
 # It only collects what is written down: decisions, finished things, dropped ideas, lessons, catch-up notes, open jobs, what is
 # waiting for the owner, follow-ups. It changes nothing but week_status.json (when the summary was last shown). ASCII-only; PowerShell 5.1.
 param([string]$Project = (Get-Location).Path, [int]$Days = 7)
@@ -28,6 +28,8 @@ function Recent([string]$n) {
   }
   return $r
 }
+# Away for longer than that? Then the last week they did work on it, not an empty one (audit 12-29).
+if (-not $PSBoundParameters.ContainsKey('Days')) { $d = DateIn ([string](@((Lines 'CATCH_UP.md') -match '^## (?!\{)') | Select-Object -First 1)); if ($d -and $d -lt $since) { $since = $d.AddDays(-7) } }
 [void]$out.AppendLine("From $($since.ToString('yyyy-MM-dd')) to $($now.ToString('yyyy-MM-dd')), as written on the Bot Board of $(Split-Path $root -Leaf):")
 Part 'FINISHED (MADE.md)' (Recent 'MADE.md')
 Part 'DECIDED (DECISIONS.md)' (Recent 'DECISIONS.md')

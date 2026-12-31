@@ -38,9 +38,14 @@ try {
       if ($null -ne $ro -and $ro -cne $rn) { $rs = $rn; if ($rs.Length -gt 1500) { $rs = $rs.Substring(0, 1500) + '... (the rest is in PLAN.md)' }; $always.Add("The owner's rules (the Always list in PLAN.md) changed since you last got them. From now on they are:`n$(if ($rs) { $rs } else { '(none)' })`n") }
     }
   } catch {}
+  # Did the owner's decisions, dropped ideas, start page or saved processes lose something since the last look? (12-29)
+  try {
+    $gone = @(Test-KeptPages $bb -Sid $sid)
+    if ($gone.Count) { $always.Add("$(Format-PageLoss $gone) Did this chat do that because the owner asked for exactly it? Then say nothing more about it. Did this chat do it by mistake (a script that went wrong)? Put those lines back from that copy now and tell the owner in one line; a real change of mind is a new entry. Not this chat? The owner may have changed it by hand: change nothing, and ask once: `"<what> is no longer as you decided it. Shall I put it back? (Yes, unless you changed it yourself.)`"") }
+  } catch {}
   # Still planning? Said with every message, because that is where chats ran ahead.
   $state = ''; try { $state = Get-PlanState $bb } catch {}
-  if ($state -match '(?i)^planning\b') { $always.Add("Planning is on (the Now line in PLAN.md): talk it through, look things up, write the plan. Make or change something else only if the owner's message asks for that exact thing. `"How do we...`", `"what if`", `"I like it`" and a yes to an idea are not a go. Once they say to build a part, put `"building <part>`" with their words on the Now line first.") }
+  if ($state -match '(?i)^planning\b') { $always.Add("Planning is on (the Now line in PLAN.md): talk, look things up, write the plan. Make or change only what this message asks for outright: a question, `"what if`", `"I like it`" or a yes to an idea is not a go. Told to build a part? Put `"building <part>`" with their words on the Now line first.") }
   # A Claude Project: its online chats never see BotBoard, only the Project's own instructions. Ready once, offered once.
   if ($ow.Project) {
     $pt = Join-Path $bb 'PROJECT_TEXT.md'
@@ -63,6 +68,11 @@ try {
   $frus = "(?i)(\bfrustrat|\bugh\b|\bcome on\b|\bseriously\?|\bfor the (second|third|last) time\b|\bhow many times\b|!!)"
 
   $notes = New-Object System.Collections.Generic.List[string]
+
+  # Tired of permission boxes, or wants more of them (12-31: 50 in a week in a real project, nearly all BotBoard's own).
+  if ($p -match "(?i)\b(asks?|asking|asked|prompts?|prompting|nags?|nagging|bugs?|bugging)\b[^.?!\n]{0,40}\b(permissions?|approval|approve|allow)\b|\bpermission (box|prompt|question|request|pop-?up)|\b(stop|quit) asking\b|\bask (me )?(more|less) often\b|\btoo many (questions|boxes|permissions|prompts|pop-?ups)\b") {
+    $notes.Add("If this is about permission boxes: one that starts with 'BotBoard:' is BotBoard's, and comes only for what can't be put back, leaves the computer, or is one of the owner's originals. Every other box is Claude's own, and only the owner can change that: under the message box, click the mode name and choose Auto (Claude checks risky steps by itself) or, if that's grayed out, Accept edits. Say in two or three lines which kind it was and what to click; never change it or approve a box yourself. Do work that needs a yes last, so nothing waits for it. 'Ask me more often': with their yes, add `"guard_mode`": `"careful`" to BotBoard\nerdsview_settings.json (keep the rest of that file); 'Ask me less often': take that line out.")
+  }
 
   # Chunk 13: "Be the Manager" -> hand the AI that helper's card.
   $hd = Join-Path $cwd 'BotBoard\Helpers'

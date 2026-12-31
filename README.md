@@ -1,8 +1,8 @@
 # BotBoard 0.2 by NerdsView
 
 **A Bot Board for your project that every AI chat works from.** It keeps your decisions, the ideas you dropped, lessons,
-notes between chats and every chat itself, so a new chat picks up where the last one stopped. It also asks before risky
-steps, like deleting files or sending something.
+notes between chats and every chat itself, so a new chat picks up where the last one stopped. It keeps a copy
+before it changes a file, and asks before what it sees can't be undone, like deleting a folder or sending something.
 
 It's free, and made for people who aren't programmers.
 
@@ -44,8 +44,8 @@ plain words what BotBoard would do on my computer.`
 It works through small PowerShell scripts that run when a chat starts, when you send a message, before Claude changes a
 file or runs a command, and when a chat ends. They're all here to read, in [`botboard/scripts`](botboard/scripts).
 
-**Privacy:** BotBoard itself sends nothing anywhere. Only when you ask if there's a newer version does it look at its public download
-page. Your chats still go to Claude to be answered, the same as without it. A saved
+**Privacy:** BotBoard itself sends nothing anywhere. Only when you ask if there's a newer version, or for the update itself, does it use its public
+download page. Your chats still go to Claude to be answered, the same as without it. A saved
 chat keeps everything that chat read, passwords too, so take care when you share or sync a project folder. If you use Git, BotBoard
 leaves the saved chats out.
 
@@ -77,7 +77,7 @@ More in [START_HERE.md](START_HERE.md). Stuck? Write to us at [nerdsview.com/con
 
 ## Update, turn off, remove
 
-- **Update:** paste the install line again. Projects you set up are brought up to date at their next chat; what you changed stays yours.
+- **Update:** say "Update BotBoard" in a Code chat (on 0.2.1 or older, paste the install line again). Projects you set up are brought up to date at their next chat; what you changed stays yours.
 - **Turn it off for one project:** say "Turn off BotBoard here."
 - **Remove it:** say "Remove the BotBoard add-on." Your Bot Board folders, saved chats and backups stay.
 

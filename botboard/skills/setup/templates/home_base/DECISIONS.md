@@ -7,7 +7,7 @@ Anything not in the owner's words is marked **unconfirmed**.
 
 ---
 
-## {DATE TIME}: {decision in a few words}
+## {yyyy-MM-dd h:mm AM/PM}: {decision in a few words}
 Owner: "{exact words}"
 Why: {one or two lines}
 Tags: {1-3 tags from the start page's tag list}

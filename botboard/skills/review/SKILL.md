@@ -13,7 +13,7 @@ result, not the reasoning.
 1. The job needs a card in `PLAN.md` (the plan step). Make sure it names the result's files and the sources in
    backticks, e.g. `Result: \`Drafts\chapter09.txt\``. If there's no card, write a short one first.
    **An answer or a choice, not a job?** The card is short: the question, your answer, and what it rests on (the sources, in backticks).
-   Leave your own "How sure" score out of it.
+   Leave your own "How sure" score out of it. Put this card **above** the job in progress: the last card on the page counts as the current job.
 2. Make the packet: `..\..\scripts\review_packet.ps1 -Project "<project folder>" -Job "<job name>"`. It prints the
    packet's path (in `BotBoard\reviews\`).
 3. **Start a fresh reviewer**, given only this, word for word:
@@ -23,11 +23,11 @@ result, not the reasoning.
    missing? Score the plan; never mark missing output as not met." (Live test 12-20: a plan review scored 1/5 for
    files that weren't due yet.)
    **An answer or a choice:** add, word for word, "This is an answer to check, not a job. What is wrong or missing in it, and what would
-   change it? Look up what you can. Score it: 5 = tried for real or measured, 4 = two separate sources, 3 = one good source, 2 = worked
-   out but not checked, 1 = a guess; the weakest part it needs sets the score."
+   change it? Look up what you can. Score it: 5 = tried for real, measured, or in the owner's own record, 4 = two separate sources, 3 = one good
+   source, 2 = worked out but not checked, 1 = a guess; the weakest part it needs sets the score. Use this scale instead of the packet's."
    - **Code tab:** start a helper agent (your own agent or task tool) with that text, and nothing else from this chat.
    - **No helper agents here** (plain chat, some other AIs): say "For a fresh check, open a new chat in this
-     folder and say: **Be the Reviewer. Read BotBoard\reviews\<file>.**" Or recheck yourself with lookups and
+     folder and say: **Be the Reviewer. Read BotBoard\reviews\<file>.**" (for a plan, an answer or a choice, with the extra words above) Or recheck yourself with lookups and
      say plainly that a self-check can't raise the score.
 4. Show the owner its report as is (met / not met / can't tell / unwritten assumptions / score), then what you'll
    do about each "not met". Fix only with the owner's yes when the fix changes the result's meaning.

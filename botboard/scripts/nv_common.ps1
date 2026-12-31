@@ -125,7 +125,8 @@ function Get-WaitingList([string]$base) {
   $out = @()
   foreach ($r in (Get-TableRows (Join-Path $base 'WAITING.md') '^# ')) {
     if ($r.Count -lt 3 -or -not $r[1]) { continue }
-    if ($r.Count -ge 5 -and $r[4] -match '(?i)^\W*(answered|done|dropped|closed)\b') { continue }
+    # Chats write it in their own words (pottery project, 12-29: "no longer needed" still counted as waiting). "Partly answered" stays open.
+    if ($r.Count -ge 5 -and $r[4] -match '(?i)^\W*(answered|done|dropped|closed|solved|settled|resolved|skipped|withdrawn|retired|cancell?ed|not needed|no longer|moot|overtaken|superseded|decided)\b') { continue }
     $out += [pscustomobject]@{ Since = $r[0]; What = $r[1]; Suggest = $r[2] }
   }
   # Oldest first; rows without a date after those, in the page's own order.
@@ -297,4 +298,112 @@ function Save-NvCopy([string]$base, [string]$full) {
     try { [IO.File]::AppendAllText((Join-Path $base 'guard_log.txt'), "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') own update, copy kept: $rel -> $to`r`n", (New-Object Text.UTF8Encoding $false)) } catch {}
     return $true
   } catch { return $false }
+}
+
+# --- What the owner decided stays put (12-29) ---
+# The pages that hold the owner's decisions, dropped ideas, start page, rules (the Always list in PLAN.md) and saved processes.
+function Get-KeptPages([string]$base) {
+  $o = @('DECISIONS.md', 'RULED_OUT.md', 'START_PAGE.md', 'PLAN.md' | ForEach-Object { Join-Path $base $_ })
+  try { $o += @([IO.Directory]::GetFiles((Join-Path $base 'How we do things'), '*.md') | Where-Object { [IO.Path]::GetFileName($_) -ne 'README.md' }) } catch {}
+  return $o
+}
+# What a page would lose if $old became $new: names of entries that are gone or reworded. Adding is never a loss, and neither is a line
+# that only got longer, one marked unconfirmed (not the owner's yet), a tags line, "Where things stand", or our own blank page's text.
+# Of PLAN.md only the Always list counts: tasks come and go.
+$NvUnconfRx = '(?i)\(\s*unconfirmed\b|\bunconfirmed[.\s]*[)\]]|\*\*unconfirmed\b|[|:\u2014-]\s*unconfirmed\b[.\s*|]*$|^\W*unconfirmed\b'   # marked so, not just a line that has the word in it
+function Get-PageLoss([string]$rel, [string]$old, [string]$new, [string]$blank = '') {
+  $norm = { param($t) @($t.Replace("`r", '').TrimStart([char]0xFEFF).Split("`n") | ForEach-Object { [regex]::Replace($_.Trim(), '\s+', ' ') }) }
+  $have = New-Object System.Collections.Generic.HashSet[string]; $nl = @(& $norm $new)
+  foreach ($l in $nl) { [void]$have.Add($l) }
+  foreach ($l in (& $norm $blank)) { [void]$have.Add($l) }
+  $all = "`n" + ($nl -join "`n") + "`n"; $page = [IO.Path]::GetFileName($rel); $head = ''; $h2 = ''; $out = New-Object System.Collections.Generic.List[string]
+  foreach ($l in (& $norm $old)) {
+    if ($l -match '^(##+) ') { $head = $l.TrimStart('#').Trim(); if ($Matches[1] -eq '##') { $h2 = $head } }
+    if (-not $l -or $l -match '^[-=|: ]+$' -or $have.Contains($l) -or $l -match '(?i)^(\*\*)?Tags:|^(\|\s*)?\{' -or $l -match $NvUnconfRx -or $head -match $NvUnconfRx) { continue }
+    if ($page -eq 'DECISIONS.md' -and $head.StartsWith('{')) { continue }
+    if ($page -eq 'PLAN.md' -and ($h2 -notmatch '(?i)^Always' -or $l -match '^#' -or $l -match '\{[^}]*\}')) { continue }
+    if ($page -eq 'START_PAGE.md' -and ($head -match '(?i)^Where things stand' -or $l -match '^\*\*(Where the work is|Bot Board):\*\*')) { continue }
+    # Only got longer: the old words are all still there, and nothing was glued to the last one ("5000" is not in "50000").
+    $longer = $false
+    if ($l.Length -ge 12) { for ($i = $all.IndexOf("`n" + $l, [StringComparison]::Ordinal); $i -ge 0; $i = $all.IndexOf("`n" + $l, $i + 1, [StringComparison]::Ordinal)) { if ($all.Substring($i + 1 + $l.Length, [Math]::Min(2, $all.Length - $i - 1 - $l.Length)) -match '^(\s|[.,;:!?)|*"][\s*]|$)') { $longer = $true; break } } }
+    if ($longer) { continue }
+    $what = $(if ($page -eq 'DECISIONS.md' -and $head) { $head } elseif ($l -match '^\|\s*\d{4}-[^|]*\|\s*([^|]+?)\s*\|') { $Matches[1] } else { $l -replace '\*\*', '' })
+    if ($what.Length -gt 90) { $what = $what.Substring(0, 87) + '...' }
+    if (-not $out.Contains($what)) { $out.Add($what) }
+  }
+  return $out.ToArray()   # callers wrap it in @()
+}
+# The blank page the add-on came with, for a page of the Bot Board ('' = none).
+function Get-BlankPage([string]$rel) {
+  $f = Join-Path (Split-Path $PSScriptRoot -Parent) ('skills\setup\templates\home_base\' + $rel); if (-not [IO.File]::Exists($f)) { return '' }
+  try { return (Read-NvText $f) } catch { return '' }
+}
+# How a page is now, in one short word ('none' = not there), whatever its line ends.
+function Get-PageMark([string]$file) {
+  if (-not [IO.File]::Exists($file)) { return 'none' }
+  return (Get-TextMark (Read-NvText $file))
+}
+function Get-TextMark([string]$t) {
+  $h = [Security.Cryptography.SHA256]::Create()
+  try { return ([BitConverter]::ToString($h.ComputeHash([Text.Encoding]::UTF8.GetBytes($t.Replace("`r", '').TrimStart([char]0xFEFF)))) -replace '-', '').Substring(0, 24) } finally { $h.Dispose() }
+}
+# The owner was asked about a change to a page: what the page was, and what it would become ('' = can't tell). The answer isn't told to us, but
+# the page shows it: changed = yes, so the look below needn't bring it up; still the same = no, and then a script that does it anyway counts
+# as a loss (review 12-29: after a No, the same change by a script went by unseen).
+function Add-AskedPage([string]$base, [string]$file, [string]$sid, [string]$after) {
+  $ls = Join-Path $base 'copies\last_seen'; [void][IO.Directory]::CreateDirectory($ls); $rel = $file.Substring($base.TrimEnd('\').Length + 1)
+  [IO.File]::AppendAllText((Join-Path $ls '_asked.txt'), "$rel|$sid|$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')|$(Get-PageMark $file)|$after`n", (New-Object Text.UTF8Encoding $false))
+}
+function Resolve-AskedPages([string]$base, [string]$sid) {
+  $dir = Join-Path $base 'copies\last_seen'; $af = Join-Path $dir '_asked.txt'; if (-not [IO.File]::Exists($af)) { return }
+  $u = New-Object Text.UTF8Encoding $false; $stay = New-Object System.Collections.Generic.List[string]
+  try { $rows = @((Read-NvText $af).Split("`n") | Where-Object { $_.Trim() }) } catch { return }
+  foreach ($row in $rows) {
+    try {
+      $c = $row.TrimEnd("`r").Split('|'); if ($c.Count -lt 5) { continue }
+      $p = Join-Path $base $c[0]; $seen = Join-Path $dir ($c[0].Replace('\', '__')); $now = Get-PageMark $p
+      if ($now -eq $c[3]) {   # nothing happened: refused. Another chat's box may still be open, so that one waits (an hour at most).
+        $age = 999; try { $age = ((Get-Date) - [datetime]::ParseExact($c[2], 'yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)).TotalMinutes } catch {}
+        if ($c[1] -ne $sid -and $age -lt 60) { $stay.Add($row) }
+        continue
+      }
+      if ($c[4] -and $c[4] -ne $now) { continue }   # changed, but not into what was asked: looked at as any other change
+      if ($now -eq 'none') { if ([IO.File]::Exists($seen)) { [IO.File]::Delete($seen) } } else { [IO.File]::WriteAllText($seen, (Read-NvText $p), $u) }
+    } catch {}
+  }
+  try { if ($stay.Count) { [IO.File]::WriteAllText($af, ($stay -join "`n") + "`n", $u) } else { [IO.File]::Delete($af) } } catch {}
+}
+# Commands and scripts write these pages without a question; right after, at the owner's next message and at the next chat's start, this
+# compares each page with how it was last seen. That also covers other AIs and other chats, which have no safety check. For each page that lost
+# something: its name, what, and a copy of the page as it was. $Keep: only remember how the pages are now.
+function Test-KeptPages([string]$base, [switch]$Keep, [string]$Sid = '') {
+  $r = @(); $dir = Join-Path $base 'copies\last_seen'; $u = New-Object Text.UTF8Encoding $false
+  Resolve-AskedPages $base $Sid
+  $pages = @(Get-KeptPages $base)
+  if ([IO.Directory]::Exists($dir)) { try { foreach ($f in [IO.Directory]::GetFiles($dir, 'How we do things__*.md')) { $p1 = Join-Path $base ([IO.Path]::GetFileName($f).Replace('__', '\')); if ($pages -notcontains $p1) { $pages += $p1 } } } catch {} }
+  foreach ($p in $pages) {
+    try {
+      $rel = $p.Substring($base.TrimEnd('\').Length + 1); $seen = Join-Path $dir ($rel.Replace('\', '__'))
+      $now = $null; if ([IO.File]::Exists($p)) { $now = Read-NvText $p }
+      $was = $null; if ([IO.File]::Exists($seen)) { $was = Read-NvText $seen }
+      if ($null -ne $was -and -not $Keep -and $now -cne $was) {
+        $lost = @(if ($null -eq $now -or -not $now.Trim()) { 'the whole page' } else { Get-PageLoss $rel $was $now (Get-BlankPage $rel) })
+        if ($lost.Count) {
+          $d1 = Join-Path $base ('copies\' + (Get-Date -Format 'yyyyMMdd')); [void][IO.Directory]::CreateDirectory($d1)
+          $c1 = Join-Path $d1 ('BotBoard__' + $rel.Replace('\', '__').Replace('.md', '') + '__' + (Get-Date -Format 'HHmmss') + '.md'); $k = 2
+          while ([IO.File]::Exists($c1)) { $c1 = $c1 -replace '(_\d+)?\.md$', "_$k.md"; $k++ }
+          [IO.File]::WriteAllText($c1, $was, $u)
+          try { [IO.File]::AppendAllText((Join-Path $base 'guard_log.txt'), "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') noticed: BotBoard\$rel lost: $($lost -join ' / ') | as it was -> $c1`r`n", $u) } catch {}
+          $r += [pscustomobject]@{ Page = $rel; Lost = $lost; Copy = $c1 }
+        }
+      }
+      if ($null -eq $now) { if ($null -ne $was) { [IO.File]::Delete($seen) } }
+      elseif ($now -cne $was) { [void][IO.Directory]::CreateDirectory($dir); $tmp = "$seen.$PID.tmp"; [IO.File]::WriteAllText($tmp, $now, $u); [IO.File]::Copy($tmp, $seen, $true); [IO.File]::Delete($tmp) }
+    } catch {}   # open or locked right now: next time
+  }
+  return $r
+}
+function Format-PageLoss($list) {
+  $t = @($list | ForEach-Object { "$($_.Page): $((@($_.Lost) | Select-Object -First 4 | ForEach-Object { '"' + $_ + '"' }) -join ', ')$(if (@($_.Lost).Count -gt 4) { " and $(@($_.Lost).Count - 4) more" }). The page as it was: $($_.Copy)" })
+  return ("Something the owner had on the Bot Board is gone or reworded since BotBoard last looked: " + ($t -join '; ') + '.')
 }

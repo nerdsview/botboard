@@ -65,7 +65,7 @@ try {
   if ($allMb -gt 500) { $flags.Add("Kept copies take $allMb MB. Clear the oldest? Backups don't hold these copies, so cleared ones are gone for good.") }
 
   # 7. Pages grown past their caps.
-  $sw = Words (Join-Path $bb 'START_PAGE.md'); if ($sw -gt 950) { $flags.Add("The start page is $sw words (cap 950); every chat pays for it. Move detail into a read-when file?") }
+  $sw = Words (Join-Path $bb 'START_PAGE.md'); if ($sw -gt 1050) { $flags.Add("The start page is $sw words (cap 1,050); every chat pays for it. Move detail into a read-when file?") }
   $nvHome = if ($env:NERDSVIEW_HOME) { $env:NERDSVIEW_HOME } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'BotBoard' }
   $aw = Words (Join-Path $nvHome 'About you.md'); if ($aw -gt 400) { $flags.Add("About you is $aw words (cap 400; every chat is handed it at its start). Merge or trim?") }
 

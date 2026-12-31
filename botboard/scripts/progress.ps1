@@ -49,8 +49,16 @@ if ($jName -and -not ($cDone.Count + $cLeft.Count)) {
   if ($cDone.Count) { $out.Add("$DONE Done: " + (($cDone | Select-Object -Last 2) -join '; ') + $(if ($cDone.Count -gt 2) { " (+$($cDone.Count - 2) earlier)" } else { '' })) }
   if ($cLeft.Count) { $out.Add("$NEXT Next: " + $cLeft[0]) }
   if ($cLeft.Count -gt 1) { $out.Add("$LEFT Left: " + (($cLeft | Select-Object -Skip 1) -join '; ')) }
-  if (-not $cLeft.Count -and $cDone.Count) { $out.Add("$NEXT Next: job finished; tick list and scores") }
+  if (-not $cLeft.Count -and $cDone.Count) { $out.Add($(if ($ticked) { "$DONE Job finished and checked" } else { "$NEXT Next: job finished; tick list and scores" })) }
 }
+# Earlier jobs with parts still open (audit 12-29: a finished newest card hid two of them).
+$open = @(); $on = ''; $ol = 0
+for ($i = 0; $i -lt $jobAt; $i++) {
+  if ($lines[$i] -match '^### Job:\s*(.+)$') { if ($ol) { $open += "$on ($ol left)" }; $on = $Matches[1].Trim(); $ol = 0 }
+  elseif ($on -and $lines[$i] -match '^\s*[-*]\s*\[ \]\s*\S') { $ol++ }
+}
+if ($ol) { $open += "$on ($ol left)" }
+if ($open.Count) { $out.Add("$LEFT Also open: " + (($open | Select-Object -Last 3) -join '; ') + $(if ($open.Count -gt 3) { " (+$($open.Count - 3) earlier)" } else { '' })) }
 if ($sDone.Count -or $sNow.Count -or $sLeft.Count) {
   $out.Add("**Stages:** $($sDone.Count) done" + $(if ($sNow.Count) { ", now: $($sNow -join ', ')" } else { '' }) + $(if ($sLeft.Count) { ", then: " + ($sLeft -join ', ') } else { '' }))
 }

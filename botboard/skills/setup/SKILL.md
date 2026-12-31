@@ -19,14 +19,10 @@ and keep it current, so "Continue setup" can resume.
 
 ## 0. Which app (check, don't ask)
 
-- **Full mode** needs the Claude **desktop app**, in **Cowork** or the **Code tab**: you can read and write files
-  in a folder. Check by trying.
-- **Plain chat** (the website or the app's Chat tab, no folder access): say exactly this, then wait:
-  > BotBoard works properly only in the Claude desktop app's Code tab. Here I can't reach your
-  > folder, save your work, or ask before risky actions. **I strongly suggest switching. Use lite mode only if
-  > the desktop app isn't an option for you.** Lite mode anyway?
-
-  Lite mode: go to section 7.
+It needs the Claude **desktop app**, in the **Code tab** (or Cowork): you can read and write files in a folder. Check by trying.
+**No folder access** (the website, a phone, the app's Chat tab, a cloud chat)? Say this, then stop:
+> BotBoard can't work in this chat, because it can't reach your folder. On your PC, open the Claude desktop app, go to the
+> **Code** tab, start a chat in your project's folder, and say it again there.
 
 ## 1. Where's the project
 
@@ -85,14 +81,10 @@ question, not two:
 `About you.md` lives in `Documents\BotBoard\` (or the folder the `NERDSVIEW_HOME` setting names) and every
 project reads it. Find the real Documents folder with `[Environment]::GetFolderPath('MyDocuments')` (it is often
 inside OneDrive); never guess `C:\Users\<name>\Documents`.
-- **It exists:** "I already know how you like to work from your other project. Using that." Go on.
-- **It doesn't:** ask once:
-  > Want me to bring in what Claude already knows about how you like to work? I'll show you before saving.
-  > Yes / Skip (fine too: I pick it up as we go)
-  With a yes: read `~\.claude\CLAUDE.md` if it exists, and ask them to paste the answer from a normal Claude
-  chat to: "What do you remember about me and how I like my answers?" Keep only how they like to work (answer
-  style, words they dislike, things to always or never do); leave out private facts they didn't ask to keep.
-  Show the draft; save it only after their yes. Skip: create the file with just a heading.
+- **Missing?** Create it with just a heading, and don't ask about it: chats fill it in as the person says how they like things.
+- **They bring it up** ("use what Claude knows about me")? Read `~\.claude\CLAUDE.md` if it exists, and ask them to paste the answer from a
+  normal Claude chat to: "What do you remember about me and how I like my answers?" Keep only how they like to work (answer style, words
+  they dislike, things to always or never do). Show the draft; save it only after their yes.
 
 The Bot Board always goes inside the project folder: say so in the summary, don't ask.
 
@@ -106,7 +98,7 @@ Only after the questions above are answered or skipped: what they say goes into 
    (`BotBoard\home_base\` would be wrong). STOP? Go back to section 1. Don't read the
    templates beforehand; after the copy, read only the pages you fill in now (`START_PAGE.md`, `CATCH_UP.md`,
    `DECISIONS.md`, `PLAN.md`, `SOURCES.md`), because a page must be read before you can write it. Fill the start page in one write, before anything else changes it: project
-   name, purpose, what it is, folder, owner's name if given, today's date (read the clock), and three lines of
+   name, purpose, what it is, owner's name if given, today's date (read the clock), and three short lines of
    where things stand. Leave other placeholders as empty tables. **Other AIs (D31):** copy
    `templates\AGENTS.md` to the project folder itself (not into `BotBoard\`), so Codex or Gemini chats opened
    there read the same Bot Board. If an `AGENTS.md` is already there, never replace it: show it and ask to add
@@ -159,8 +151,9 @@ line comes from it. Delete nothing; keep `setup_progress.md`.
 > **What it's for:** <purpose>
 > **Where things are:** your work stays in <folder>, with its Bot Board inside it, and two small pages (`AGENTS.md`, `CLAUDE.md`) that tell
 > any AI to use it. A backup is made each day you use it, in <backup folder>.
-> **I'll ask before I** delete, send, share, spend, leave this folder, or change your originals or a decision. That check covers files,
-> commands and connected apps, not clicks in a web browser.
+> **I keep a copy and carry on.** I only ask before I send, share or spend, delete something I can't put back, or change your originals. That
+> check covers files, commands and connected apps, not clicks in a web browser.
+> **Claude itself asks a lot?** Click the mode name under the message box and choose **Auto**: Claude then checks risky steps by itself. Your choice.
 > **Private:** saved chats keep everything a chat reads, passwords too. Take care who you share the folder with.
 > **My guesses, not confirmed:** <up to three, or leave this line out>
 > **Other AIs:** ChatGPT and Gemini can work on this too. Say "How do I add ChatGPT?" when you want that.
@@ -198,10 +191,10 @@ They all work in the same folder, and `AGENTS.md` there sends them to the Bot Bo
    the folder say so instead of guessing.
 2. **ChatGPT, and they're at this computer?** Offer to open it. With a yes, add `-Open`: the ChatGPT app opens on the folder with the message typed in. They click
    Trust folder if it asks, and send. You never click or send it for them. On their phone? Say this part waits until they're at the computer.
-3. **By hand:** ChatGPT: the desktop app (not "ChatGPT Classic"), choose **Codex**, Add new project, pick the folder. Gemini: **Google Antigravity** (it has a free
+3. **By hand** (then they paste the message from step 1): ChatGPT: the desktop app (not "ChatGPT Classic"), choose **Codex**, Add new project, pick the folder. Gemini: **Google Antigravity** (it has a free
    plan), Create New Project, then Add Folder.
-4. **Tell them what to look for:** the first line says **LINKED**, this project's name and the date of the newest note. Compare the date with the top of
-   `CATCH_UP.md`. Another project's name? The app has the wrong folder open.
+4. **Tell them what to look for** in the answer to that message: the first line says **LINKED**, this project's name and the date of the newest note. Compare the date with the top of
+   `CATCH_UP.md`. Another project's name? The app has the wrong folder open. (Only that first answer says it. Later chats there just open with the project's status line.)
    - **NOT LINKED, or neither word:** that chat can't open the folder. It runs online, on a phone, or was started elsewhere. Say which, give the fix in one or two steps, and
      say an old chat can't be switched over: it has to be a new one, in the folder. Anything it said about the project may be a guess.
 - **"Set up my project" or the install line pasted into ChatGPT or Gemini?** BotBoard is set up from Claude once; then they can join.
@@ -217,11 +210,3 @@ what's ruled out lately, and the next step. Offer more on request.
 **Anything made elsewhere?** If the owner works on this in other places too (a Claude Project's pages, ChatGPT, a phone chat) and the notes
 don't cover it, ask once: "Did you make or decide anything somewhere else since <last note>? Paste it, or put it in `Drop here`." Then write it down. **The first time after setup** (only the setup note is there), end with
 one line: "Good things to say: 'Did we already try this?', 'Make that a rule', 'What's waiting for me?', 'This week'."
-
-## 7. Lite mode (plain chat only)
-
-1. Ask the same questions 2-3b in chat (no folder to read).
-2. Write the start page in chat, filled in, and tell them: "Make a Claude Project for this, and paste this
-   into its instructions. Refresh it by asking me for a new one now and then."
-3. Every lite chat opens with: **"Lite mode: no saving, no safety checks."**
-4. Repeat once: the desktop app gives the full version.

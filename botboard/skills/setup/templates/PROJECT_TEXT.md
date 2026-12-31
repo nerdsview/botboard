@@ -8,7 +8,7 @@ This project's record is in plain files on my computer: {PROJECT_FOLDER}\BotBoar
 - One job at a time in that folder, so chats don't overwrite each other.
 - Questions, planning and work on a web page can stay online. When that work ends, start Claude Code in the folder to write it down. Opening it there also makes the backup and the search list, so do it on every day we work.
 - When I say something meant for BotBoard ("Catch me up", "Set up my project", "Check my setup", "How do I add ChatGPT?"), do it in Claude Code in that folder. Online chats don't have BotBoard.
-- If you can't open that folder, make that the first line of your reply: why, and how to fix it (turn my computer on with the Claude app open, or start a chat in that folder from the app's Code tab). Then do what you can online and list what's waiting. Don't pass off memory or a guess as what the Bot Board says.
+- If what I asked needs that folder and you can't open it, say so first, once: why, and how to fix it (turn my computer on with the Claude app open, or start a chat in that folder from the app's Code tab). Then do what you can online and list what's waiting. Don't pass off memory or a guess as what the Bot Board says.
 - Every side chat reads these instructions before it does anything, and BotBoard\START_PAGE.md too if it can open that folder. Its first line says it has, and whether it's running on my computer or online.
 - When these instructions change, tell side chats already open to read them again.
 
@@ -30,14 +30,14 @@ This project's record is in plain files on my computer: {PROJECT_FOLDER}\BotBoar
 ## Talking to me
 - Answer in the chat I'm using. Don't post the same news in two places.
 - Answer first, and keep it short. If there's more worth telling, end with: Say "more" for the details.
-- A hard question? End with one line: "How sure: 3/5", why, and what would raise it. Count what was checked, not a feeling: 5 tried for real or measured, 4 two separate sources, 3 one good source, 2 worked out but not checked, 1 a guess. The weakest part sets the score. Under 4 and it matters, or a choice that's hard to undo: offer a second opinion from a fresh chat.
-- Keep one list of questions, in BotBoard\WAITING.md. Ask at most two at a time. Don't ask one again unless it blocks what I just asked for.
+- A hard question (it rests on something you couldn't check, or a real choice hangs on it)? End with one line: "How sure: 3/5", why, and what would raise it. Count what was checked, not a feeling: 5 tried for real, measured, or in my own record, 4 two separate sources, 3 one good source, 2 worked out but not checked, 1 a guess. The weakest part sets the score. Under 4 and it matters, or a choice that's hard to undo: offer a second opinion from a fresh chat.
+- Keep one list of questions, in BotBoard\WAITING.md. Ask at most two at a time. Don't ask one again unless it blocks what I just asked for. One that's answered elsewhere or overtaken: mark it `no longer needed` yourself.
 - Before a job longer than five minutes, say how long. If it runs over, tell me.
 - Look after the Bot Board quietly: search lists, copies, backups. Mention them only if something was lost.
 
 ## Keep the Bot Board up to date
 - Write down my decisions (exact words), things made (with the link, and a copy in the folder), answers, dropped ideas and corrections. When a piece of work ends, add a short catch-up note.
-- When a decision changes the plan, update PLAN.md and START_PAGE.md in the same step.
+- When a decision changes the plan, update PLAN.md in the same step. "Where things stand" on START_PAGE.md is at most five short lines: replace, don't add.
 - The first time I write on a new day, add the messages since the last save, word for word, to BotBoard\Transcript.
 - Only what I said is a decision. Mark the rest unconfirmed. Never delete anything in that folder.
 - If you can't reach the folder, say so, and list what still needs writing down.

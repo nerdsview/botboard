@@ -45,5 +45,6 @@ if ($src.StartsWith($bb, [StringComparison]::OrdinalIgnoreCase) -and $dest -matc
   [IO.File]::WriteAllText($dest, "> Retired $stamp from $Path. Why: $Why`n`n" + $t, $utf8)
 }
 [IO.File]::AppendAllText($log, "| $stamp | $(Split-Path $src -Leaf) | $Path | $($dest.Substring($Project.Length + 1)) | $whyCell |`n", $utf8)
+try { . (Join-Path $PSScriptRoot 'nv_common.ps1'); [void](Test-KeptPages $bb -Keep) } catch {}   # with the owner's yes: not "gone"
 Write-Output "Retired $Path to $dest"
 exit 0

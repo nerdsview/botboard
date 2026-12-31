@@ -11,7 +11,7 @@ What the owner corrected or taught, **in their own words**. Newest at the bottom
 
 ---
 
-## {DATE}: {the lesson, in the owner's words}
+## {yyyy-MM-dd}: {the lesson, in the owner's words}
 Owner: "{exact words}"
 Times: 1
 Tags: {1-3 tags}

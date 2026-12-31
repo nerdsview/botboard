@@ -23,10 +23,11 @@ try {
     $code = [BitConverter]::ToString((New-Object Security.Cryptography.MD5CryptoServiceProvider).ComputeHash([Text.Encoding]::UTF8.GetBytes($Project.ToLowerInvariant()))).Replace('-', '').Substring(0, 6).ToLowerInvariant()
     $only = '^' + [regex]::Escape($name) + '_' + $code + '_\d{4}-\d\d-\d\d_\d{4}\.zip$'
   }
+  $moved = $(if ($Project) { ". Was the project's folder renamed or moved? Its older backups are under its old name: run this with -Folder `"<where those zips are>`" instead of -Project" })
   if ($Zip -and [IO.Path]::IsPathRooted($Zip)) { $Folder = Split-Path $Zip -Parent; $Zip = Split-Path $Zip -Leaf; $only = '\.zip$' }
-  if (-not [IO.Directory]::Exists($Folder)) { throw "there is no backup folder $Folder" }
+  if (-not [IO.Directory]::Exists($Folder)) { throw "there is no backup folder $Folder$moved" }
   $all = @(Get-ChildItem -LiteralPath $Folder -Filter '*.zip' -File | Where-Object { $_.Name -match $only }); $all = @(Get-NvNewestFirst $all)
-  if (-not $all.Count) { throw "there are no backups of this project in $Folder" }
+  if (-not $all.Count) { throw "there are no backups of this project in $Folder$moved" }
   if ($List) {
     # A backup kept only because a later one needs a file from it can miss big files of its own (audit 12-28). The status knows which need what;
     # else the zip is opened, unless it's kept online only.

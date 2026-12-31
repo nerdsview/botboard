@@ -19,7 +19,9 @@ if (-not (Test-Path -LiteralPath (Join-Path $base 'START_PAGE.md'))) { Write-Out
 
 $stop = @('the','and','for','with','that','this','what','did','was','were','are','our','you','have','has','had',
   'from','about','why','how','when','where','which','who','not','but','any','all','can','its','into','then','than',
-  'they','them','there','their','been','will','would','should','could','did','does','didn','dont','just','some')
+  'they','them','there','their','been','will','would','should','could','did','does','didn','dont','just','some',
+  'many','much','kind','say','said','tell','think','thought','already','ever','yet','still','against','decide','decided','want','wanted',
+  'get','got','one','now','here','your','she','her','him','his','these','those','other','also','only','very','really','again','being','because')
 
 function Get-Stem([string]$w) {
   $w = $w.ToLowerInvariant()
@@ -29,16 +31,18 @@ function Get-Stem([string]$w) {
   return $w
 }
 
+$tc = @{}   # tags already taken apart
 function Get-Tags([string]$s) {
   if (-not $s) { return @() }
-  return @($s -split '[,;#]' | ForEach-Object { $_.Trim().Trim('*').Trim().ToLowerInvariant() } | Where-Object { $_ -and $_ -notmatch '^\{' })
+  if ($tc.ContainsKey($s)) { return $tc[$s] }
+  $tc[$s] = @($s -split '[,;#]' | ForEach-Object { $_.Trim().Trim('*').Trim().ToLowerInvariant() } | Where-Object { $_ -and $_ -notmatch '^\{' }); return $tc[$s]
 }
 
 # Split one file into entries: "##"/"###" sections, table rows, or (saved chats) one entry per message.
 function Get-Blocks([string]$path, [string]$kind, [double]$w) {
   $lines = [IO.File]::ReadAllLines($path, [Text.Encoding]::UTF8)
   $out = New-Object System.Collections.Generic.List[object]
-  $cur = $null; $hdr = $null; $tagCol = -1; $fileTags = ''
+  $cur = $null; $keep = $null; $hdr = $null; $tagCol = -1; $fileTags = ''
   if ($kind -eq 'chat') {   # saved chats: the AI that ran it, and the file's automatic tags, apply to every message
     foreach ($l in ($lines | Select-Object -First 6)) {
       if ($l -match '^# Chat: (\S+),') { $kind = "chat ($($Matches[1]))" }
@@ -48,24 +52,26 @@ function Get-Blocks([string]$path, [string]$kind, [double]$w) {
   for ($i = 0; $i -lt $lines.Length; $i++) {
     $l = $lines[$i]
     if ($l -match '^\s*\|') {
-      $cur = $null
+      if ($cur) { $keep = $cur; $cur = $null }
       if ($l -match '^\s*\|[\s:|-]+\|\s*$') { continue }                     # separator row
       $cells = @(($l.Trim().Trim('|')) -split '\|' | ForEach-Object { $_.Trim() })
-      if ($null -eq $hdr) {
+      # A row with an empty line above it is still a row: only one with |---| below it is a header (12-29: such a follow-up was never found).
+      if ($null -eq $hdr -and -not ($i + 1 -lt $lines.Length -and $lines[$i + 1] -match '^\s*\|[\s:|-]+\|\s*$')) { $hdr = $cells }
+      elseif ($null -eq $hdr) {
         $hdr = $cells; $tagCol = -1
         for ($c = 0; $c -lt $cells.Count; $c++) { if ($cells[$c] -match '^(?i)\**tags\**$') { $tagCol = $c } }
         continue
       }
       if ($l -match '\{[A-Za-z_ ]{3,}\}') { continue }                       # template placeholder row
       $tags = if ($tagCol -ge 0 -and $tagCol -lt $cells.Count) { $cells[$tagCol] } else { '' }
-      $out.Add([pscustomobject]@{ File = $path; Line = $i + 1; Kind = $kind; W = $w; Title = ($cells -join ' | '); Text = $l; Tags = $tags })
+      $out.Add([pscustomobject]@{ File = $path; Line = $i + 1; Kind = $kind; W = $w; Title = ($cells -join ' | '); Text = $l; Tags = $tags; Auto = $false })
       continue
     }
-    $hdr = $null
+    $hdr = $null; if (-not $cur) { $cur = $keep }; $keep = $null
     $isStart = ($l -match '^#{2,3} ') -or ($kind -like 'chat*' -and $l -match '^\*\*(Owner|AI)[^*]*:\*\*')
     if ($isStart) {
       if ($l -match '\{[A-Za-z_ ]{3,}\}') { $cur = $null; continue }          # template placeholder entry
-      $cur = [pscustomobject]@{ File = $path; Line = $i + 1; Kind = $kind; W = $w; Title = $l.Trim(); Text = $l; Tags = $fileTags }
+      $cur = [pscustomobject]@{ File = $path; Line = $i + 1; Kind = $kind; W = $w; Title = $l.Trim(); Text = $l; Tags = $fileTags; Auto = $false }
       $out.Add($cur); continue
     }
     if ($cur) {
@@ -89,6 +95,8 @@ Add-Src (Join-Path $base 'PLAN.md') 'plan' 1.0
 Add-Src (Join-Path $base 'CATCH_UP.md') 'catch-up' 1.0
 Add-Src (Join-Path $base 'SOURCES.md') 'source' 1.0
 Add-Src (Join-Path $base 'WAITING.md') 'waiting' 1.0
+Add-Src (Join-Path $base 'FOLLOW_UPS.md') 'follow-up' 1.0
+Get-ChildItem -LiteralPath (Join-Path $base 'archive') -Recurse -Filter *.md -ErrorAction SilentlyContinue | ForEach-Object { Add-Src $_.FullName 'retired' 0.8 }
 Add-Src (Join-Path $base 'PROJECT_WORDS.md') 'word' 1.0
 $about = Join-Path $(if ($env:NERDSVIEW_HOME) { $env:NERDSVIEW_HOME } else { Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'BotBoard' }) 'About you.md'
 if (-not $Index) { Add-Src $about 'about you' 1.2 }
@@ -101,19 +109,29 @@ if (-not $Index -and -not $NoChats) {
 }
 
 $blocks = New-Object System.Collections.Generic.List[object]
-foreach ($s in $sources) { try { foreach ($b in (Get-Blocks $s[0] $s[1] $s[2])) { $blocks.Add($b) } } catch {} }
+# A chat file that holds none of the words is skipped before it's taken apart (audit 12-29: 60 chats took 13 seconds).
+$pre = @(($Words -split '[^\p{L}\p{N}]+') | Where-Object { $_ } | ForEach-Object { $_.ToLowerInvariant() } | Where-Object { (($_.Length -ge 3) -or ($_ -match '\d')) -and ($stop -notcontains $_) } | ForEach-Object { Get-Stem $_ } | Select-Object -Unique)
+foreach ($s in $sources) {
+  if ($pre.Count -and $s[1] -like '*chat*') {
+    try { $x = [IO.File]::ReadAllText($s[0]) } catch { continue }
+    $any = $false; foreach ($t in $pre) { if ($x.IndexOf($t, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $any = $true; break } }
+    if (-not $any) { continue }
+  }
+  try { foreach ($b in (Get-Blocks $s[0] $s[1] $s[2])) { $blocks.Add($b) } } catch {}
+}
 
 # D33: an entry nobody tagged gets automatic tags from the project's tag list (shown as "auto").
 . (Join-Path $PSScriptRoot 'nv_common.ps1')
 $tagList = Get-TagList $base
 foreach ($b in $blocks) {
+  if ($b.Kind -like '*chat*') { $b.Auto = [bool]$b.Tags; continue }
   $isAuto = $false
   if (-not (Get-Tags $b.Tags) -and $tagList.Count -gt 0 -and $b.Kind -notlike '*chat*') {
     $a = @(Get-AutoTags $b.Text $tagList 2 1)
     if ($a.Count -gt 0) { $b.Tags = $a -join ', '; $isAuto = $true }
   }
   if ($b.Kind -like 'chat*' -and $b.Tags) { $isAuto = $true }
-  $b | Add-Member -NotePropertyName Auto -NotePropertyValue $isAuto -Force
+  $b.Auto = $isAuto
 }
 
 function Get-Rel([string]$p) {
@@ -171,26 +189,39 @@ $wantTag = $Tag.Trim().ToLowerInvariant()
 if ($terms.Count -eq 0 -and -not $wantTag) { Write-Output 'Give some words to search for (or -Tag).'; exit 0 }
 $rx = @{}
 foreach ($t in $terms) { $rx[$t] = New-Object regex ('(?<![\p{L}\p{N}])' + [regex]::Escape($t) + '[\p{L}]*'), 'IgnoreCase' }
-$need = [math]::Max(1, [math]::Ceiling($terms.Count / 2))
 
-$hits = New-Object System.Collections.Generic.List[object]
+$hits = New-Object System.Collections.Generic.List[object]; $df = @{}; foreach ($t in $terms) { $df[$t] = 0 }
 foreach ($b in $blocks) {
+  if ($terms.Count -and $b.Kind -like '*chat*') { $any = $false; foreach ($t in $terms) { if ($b.Text.IndexOf($t, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $any = $true; break } }; if (-not $any) { continue } }
   $tags = Get-Tags $b.Tags
   if ($wantTag -and ($tags -notcontains $wantTag)) { continue }
-  $found = 0; $inTitle = 0; $tagHit = 0
+  $found = @(); $inTitle = @(); $tagHit = 0
   foreach ($t in $terms) {
-    if ($rx[$t].IsMatch($b.Text)) { $found++ }
-    if ($rx[$t].IsMatch($b.Title)) { $inTitle++ }
-    foreach ($g in $tags) { if ((Get-Stem $g) -eq $t) { $tagHit++; break } }
+    $byTag = $false; foreach ($g in $tags) { if ((Get-Stem $g) -eq $t) { $tagHit++; $byTag = $true; break } }
+    if ($byTag -or $rx[$t].IsMatch($b.Text)) { $found += $t; $df[$t]++ }
+    if ($rx[$t].IsMatch($b.Title)) { $inTitle += $t }
   }
-  if ($terms.Count -gt 0 -and ($found + $tagHit) -lt $need) { continue }
-  $score = ($found + $tagHit + 0.5 * $inTitle) * $b.W
-  if ($terms.Count -eq 0) { $score = $b.W }
-  $hits.Add([pscustomobject]@{ B = $b; Score = $score; Found = $found })
+  if ($terms.Count -gt 0 -and -not $found.Count) { continue }
+  $score = $b.W
+  $hits.Add([pscustomobject]@{ B = $b; Score = $score; Found = $found; InT = $inTitle; Tag = $tagHit })
+}
+# A rare word counts for more than a common one: "Why did we decide against a podcast?" is about the podcast (audit 12-29).
+if ($terms.Count) {
+  $wt = @{}; $all = 0; foreach ($t in $terms) { if ($df[$t]) { $wt[$t] = [math]::Log(1 + $blocks.Count / $df[$t]); $all += $wt[$t] } }
+  $ok = New-Object System.Collections.Generic.List[object]
+  foreach ($h in $hits) {
+    $f = 0; foreach ($t in $h.Found) { $f += $wt[$t] }
+    if ($f -lt 0.4 * $all) { continue }
+    $i1 = 0; foreach ($t in $h.InT) { $i1 += $wt[$t] }
+    $h.Score = ($f + 0.5 * $i1 + 0.5 * $h.Tag) * $h.B.W; $ok.Add($h)
+  }
+  $hits = $ok
 }
 
 $label = (@($terms) + @($(if ($wantTag) { "tag:$wantTag" }))) -join ', '
 Write-Output ("Searched {0} files, {1} entries for: {2}." -f $sources.Count, $blocks.Count, $label)
+$none = @($terms | Where-Object { -not $df[$_] })
+if ($none.Count -and $none.Count -lt $terms.Count) { Write-Output "In no entry at all: $($none -join ', '). If the question is about that, the answer is: nothing found." }
 if ($hits.Count -eq 0) { Write-Output 'Found nothing. Say so plainly; do not guess.'; exit 0 }
 $shown = $hits | Sort-Object -Property @{ Expression = 'Score'; Descending = $true }, @{ Expression = { $_.B.W }; Descending = $true }, @{ Expression = { $_.B.Line }; Descending = $true } | Select-Object -First $Top
 $i = 0

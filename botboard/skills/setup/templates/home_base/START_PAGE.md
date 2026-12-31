@@ -2,7 +2,7 @@
 
 **Purpose:** {PURPOSE_ONE_SENTENCE}
 **What it is:** {WHAT_IT_IS}
-**Where the work is:** {PROJECT_FOLDER}
+**Where the work is:** the folder this `BotBoard` folder is in.
 **Bot Board:** this folder (`BotBoard`). Owner: {OWNER_NAME}. Set up {SETUP_DATE}.
 
 ## Every reply
@@ -32,9 +32,11 @@
 
 ## Always ask first
 
-Before you: **delete** anything; **send, share or publish**; put private text into an **outside service**;
-**spend, sign up or accept terms**; read or write **outside the project folder**; change the **owner's
-originals**; change the **goal or scope, a decision or a rule** (ticking off the plan is fine). Never type passwords or payment details.
+Before you: **delete** a folder or anything without a copy; **send, share or publish**; put private text into an **outside service**;
+**spend, sign up or accept terms**; change or delete what's already there **outside the project folder**; change the **owner's
+originals**; change the **goal or scope, a decision or a rule** they didn't just change themselves. Never type passwords or payment details.
+**Everything else: do it, and say what you did.** Don't ask twice: a yes covers the whole job. **Do what needs a yes last:** the owner may be
+away for hours, and a question stops everything after it.
 The add-on keeps a copy before a file changes; without it, keep one yourself. **"Stop"** means stop at once and say what is half-done.
 **"Put it back"** restores the last copy.
 
@@ -79,5 +81,7 @@ Only the owner's confirmed words become a decision or a rule. Anything you wrote
 **unconfirmed**. Read the clock before writing a date or time.
 
 ## Where things stand
+
+*At most five short lines. Replace, don't add: details go in `PLAN.md` and `DECISIONS.md`.*
 
 {WHERE_THINGS_STAND_3_LINES}

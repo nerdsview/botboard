@@ -18,7 +18,9 @@ try {
   if (Test-Path -LiteralPath $page) {
     # Once after an update: this board's pages are brought up to date too, except the ones someone changed (12-27).
     $rn = $null; $isNew = (-not $Check -and ($src -eq 'startup' -or $src -eq 'clear'))
-    if ($isNew) { try { . (Join-Path $PSScriptRoot 'renew_v1.ps1'); $tpd = Join-Path (Split-Path $PSScriptRoot -Parent) 'skills\setup\templates'; $rn = Update-NvBoard $cwd $tpd; $exg = @(Clear-NvExamples (Join-Path $cwd 'BotBoard') $tpd) } catch {} }
+    # Did the owner's decisions, dropped ideas, start page or saved processes lose anything since they were last seen? (12-29) Before our own renewal.
+    $gone = @(); if (-not $Check) { try { $gone = @(Test-KeptPages (Join-Path $cwd 'BotBoard')) } catch {} }
+    if ($isNew) { try { . (Join-Path $PSScriptRoot 'renew_v1.ps1'); $tpd = Join-Path (Split-Path $PSScriptRoot -Parent) 'skills\setup\templates'; $rn = Update-NvBoard $cwd $tpd; $exg = @(Clear-NvExamples (Join-Path $cwd 'BotBoard') $tpd); [void](Test-KeptPages (Join-Path $cwd 'BotBoard') -Keep) } catch {} }
     $text = ''; try { $text = (Read-NvText $page) } catch { $text = '(The start page could not be read just now: another program has it locked. Read it, and BotBoard\PLAN.md, before you do anything else.)' }
     # Claude cuts an add-on's start note over 10,000 characters down to its first 2 KB (audit 12-21: a chat lost its
     # rules and the owner's preferences that way). So the note is built from parts, most important first, and the long
@@ -40,6 +42,12 @@ try {
     if (-not $Check) { try { $rf = Get-ChatFile 'rules' ([string]$in.session_id); if ($rf) { [IO.File]::WriteAllText($rf, ($rules -join "`n"), (New-Object Text.UTF8Encoding $false)) } } catch {} }
     if ($rn -and $rn.New.Count) { Add-Part 26 "BotBoard was updated, and this Bot Board with it: $($rn.New.Count) page(s) got their new version ($(($rn.New | Select-Object -First 6) -join ', ')$(if ($rn.New.Count -gt 6) { ', ...' })). The old ones are in BotBoard\copies.$(if ($rn.Kept.Count) { " Left as they were, because someone changed them: $($rn.Kept -join ', ')." }) Tell the owner in half a sentence, once." }
     if ($exg -and $exg.Count) { Add-Part 68 "BotBoard took its own unused example lines off $($exg -join ', ') (nothing of the owner's; the pages as they were are in BotBoard\copies). No need to mention it." }
+    if ($gone.Count) { Add-Part 21 ("$(Format-PageLoss $gone) Tell the owner in one line, with a suggested answer: `"<what> is no longer as you decided it. Shall I put it back? (Yes, unless you changed it yourself.)`" Another chat, another AI or a script may have done it. With a yes, put back only those lines from that copy.") }
+    # Set up, but its blanks were never filled in: a setup that was broken off (audit 12-29).
+    if ($text.Contains('{PURPOSE_ONE_SENTENCE}')) { Add-Part 12 'SETUP STOPPED HALFWAY here: the start page still has its blanks. Say so in one line and offer to finish it now (they can say "Continue setup").' }
+    # "Where things stand" is handed to every chat. It's meant to be a few lines; in a real project it reached 900 words (12-29).
+    $ws1 = [regex]::Match($text, '(?ms)^## Where things stand[^\n]*\n(.*?)(?=^## |\z)'); $wn = @($ws1.Groups[1].Value -split '\s+' | Where-Object { $_ }).Count
+    if ($wn -gt 180) { Add-Part 87 "`"Where things stand`" on the start page has grown to $wn words, and every chat is handed it. With your first save in this chat, quietly bring it back to at most five short lines: what works, what's next, what's in the way. Replace, don't add. First move anything that is only there to PLAN.md, DECISIONS.md or CATCH_UP.md. Don't bring it up with the owner." }
     $msg = 'BotBoard: loaded.'
     # Daily backup: report the last result; start one in the background if due (never slows the chat).
     $bs = Join-Path $cwd 'BotBoard\backup_status.json'
@@ -69,12 +77,12 @@ try {
       $bb = Join-Path $cwd 'BotBoard'
       # Cut long text at a word break, not mid-word (walkthrough 12-20).
       $cut = { param($s, $n) $s = ($s -replace '\*\*', '' -replace '`', '').Trim().TrimEnd('.'); if ($s.Length -gt $n) { $t = $s.Substring(0, $n - 3); $sp = $t.LastIndexOf(' '); if ($sp -gt $n / 2) { $t = $t.Substring(0, $sp) }; $t.TrimEnd(' ', ',', ';', ':', '.') + '...' } else { $s } }
-      $lastS = ''; $nextS = ''
+      $lastS = ''; $nextS = ''; $noteD = $null
       $cuf = Join-Path $bb 'CATCH_UP.md'
       if (Test-Path -LiteralPath $cuf) {
         $inNote = $false
         foreach ($l in (Read-NvLines $cuf)) {
-          if ($l -match '^## (?!\{)') { if ($inNote) { break }; $inNote = $true; continue }
+          if ($l -match '^## (?!\{)') { if ($inNote) { break }; $inNote = $true; if ($l -match '(\d{4}-\d\d-\d\d)') { try { $noteD = [datetime]$Matches[1] } catch {} }; continue }
           if ($l -match '^## \{') { if ($inNote) { break }; continue }
           if ($inNote -and $l -match '^\s*-\s*\*\*Done:\*\*\s*(.+)$') { $lastS = & $cut $Matches[1] 90 }
           if ($inNote -and $l -match '^\s*-\s*\*\*Open:\*\*\s*(.+)$') { $nextS = & $cut $Matches[1] 90 }
@@ -85,14 +93,16 @@ try {
       if (Test-Path -LiteralPath $pf) {
         $pl = (Read-NvLines $pf); $ja = -1
         for ($i = 0; $i -lt $pl.Length; $i++) { if ($pl[$i] -match '^### Job: ') { $ja = $i } }
-        if ($ja -ge 0) { for ($i = $ja + 1; $i -lt $pl.Length; $i++) { if ($pl[$i] -match '^#{2,3} ') { break }; if ($pl[$i] -match '^\s*[-*]\s*\[ \]\s*(.+)$') { $nextS = & $cut $Matches[1] 90; break } } }
+        $tk = ''   # who has claimed the card, so a second chat doesn't start on it (audit 12-29)
+        if ($ja -ge 0) { for ($i = $ja + 1; $i -lt $pl.Length; $i++) { if ($pl[$i] -match '^#{2,3} ') { break }; if ($pl[$i] -match '^Taken by:\s*([^,{]+)') { $tk = $Matches[1].Trim() }; if ($pl[$i] -match '^\s*[-*]\s*\[ \]\s*(.+)$') { $nextS = (& $cut ($Matches[1] -replace '^\d+[.)]\s+', '') 90).TrimEnd('.') + $(if ($tk) { " (taken by $(& $cut $tk 40))" }); break } } }
       }
       $bshort = if (-not $bbad) { '' } elseif ($bline -match 'Say this first') { ' Backup: FAILED.' } elseif ($b.partial) { " Backup: $($b.skipped) files left out." } else { " Backup: $ago days old$(if ($due) { ', a new one is running' })." }
       # Planning or building, from the plan's Now line, so the owner always sees which one it is (12-27).
       $st = Get-PlanState $bb
       $stS = if ($st -match '(?i)^planning\b') { " We're planning." } elseif ($st -match '(?i)^building\b:?\s*(.*)$') { $w = ($Matches[1] -split '["(]|\. ')[0]; $w = & $cut $w 60; if ($w) { " We're building: $w." } else { " We're building." } } else { '' }
       $dot = { param($x) if ($x.EndsWith('...')) { $x } else { "$x." } }   # no "lists...." (bench 12-20)
-      $first = "**$(Split-Path $cwd -Leaf).** Last: $(& $dot $(if ($lastS) { $lastS } else { 'nothing yet' })) Next: $(& $dot $(if ($nextS) { $nextS } else { 'not set' }))$stS$bshort"
+      $old = $noteD -and ((Get-Date) - $noteD).TotalDays -ge 7   # away for a while: say when that was (audit 12-29)
+      $first = "**$(Split-Path $cwd -Leaf).** Last$(if ($old) { ' (' + $noteD.ToString('MMMM d', [Globalization.CultureInfo]::InvariantCulture) + ')' }): $(& $dot $(if ($lastS) { $lastS } else { 'nothing yet' })) Next: $(& $dot $(if ($nextS) { $nextS } else { 'not set' }))$stS$bshort"
       $due = New-Object System.Collections.Generic.List[string]
       $ff = Join-Path $bb 'FOLLOW_UPS.md'
       if (Test-Path -LiteralPath $ff) {
@@ -100,7 +110,7 @@ try {
         foreach ($l in (Read-NvLines $ff)) {
           if ($l -match '^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|') {
             $dd = [datetime]::MinValue; if (-not [datetime]::TryParseExact($Matches[1], 'yyyy-MM-dd', $null, 'None', [ref]$dd)) { continue }   # a mistyped date
-            if ($dd -le $today -and $Matches[4] -notmatch '(?i)done|dropped') { $due.Add("$($Matches[2])$(if ($dd -lt $today) { " (due $($Matches[1]))" })") }
+            if ($dd -le $today -and $Matches[4] -notmatch '(?i)done|dropped') { $due.Add("$(& $cut $Matches[2] 60)$(if ($dd -lt $today) { " (due $($Matches[1]))" })") }
           }
         }
       }
@@ -110,7 +120,7 @@ try {
       $wait = @(); try { $wait = @(Get-WaitingList $bb) } catch {}
       if ($wait.Count) {
         $first += " Waiting for you: $($wait.Count)."
-        Add-Part 24 ("Waiting for the owner (BotBoard\WAITING.md; they can say `"What's waiting for me?`"): " + (($wait | Select-Object -First 3 | ForEach-Object { $q1 = "$($_.What)$(if ($_.Suggest) { " (suggested: $($_.Suggest))" })"; if ($q1.Length -gt 180) { $q1.Substring(0, 177) + '...' } else { $q1 } }) -join '; ') + $(if ($wait.Count -gt 3) { "; and $($wait.Count - 3) more" }) + '. Oldest first. Ask at most two, and only when they help with what the owner is doing now. If this chat gets an answer, mark that row answered.')
+        Add-Part 24 ("Waiting for the owner (BotBoard\WAITING.md; they can say `"What's waiting for me?`"): " + (($wait | Select-Object -First 3 | ForEach-Object { $q1 = "$($_.What)$(if ($_.Suggest) { " (suggested: $($_.Suggest))" })"; if ($q1.Length -gt 180) { $q1.Substring(0, 177) + '...' } else { $q1 } }) -join '; ') + $(if ($wait.Count -gt 3) { "; and $($wait.Count - 3) more" }) + '. Oldest first. Ask at most two, and only when they help with what the owner is doing now. If this chat gets an answer, mark that row answered.' + $(if ($wait.Count -gt 12) { " $($wait.Count) is too many to be any use: when this chat's job is done, quietly go through them without asking the owner. One that DECISIONS.md or a newer note already answers, or that no longer matters, gets State 'no longer needed: <why>'." }))
       }
       # The week's summary: offered once a week, never pushed. The first visit sets the clock.
       if ($src -eq 'startup' -or $src -eq 'clear') { try {
@@ -164,7 +174,7 @@ try {
       $nOut = @(Select-String -LiteralPath (Join-Path $bbd 'RULED_OUT.md') -Pattern '^\| \d{4}-' -ErrorAction SilentlyContinue).Count
       $les = @(Get-LessonList (Join-Path $bbd 'LESSONS.md')); $nLes = $les.Count
       Add-Part 80 "Bot Board facts: $nChats chats saved, $nDec decisions, $nOut ideas ruled out, $nLes lessons."
-      if ($nLes) { Add-Part 70 ("## Lessons from the owner (newest first; details in BotBoard\LESSONS.md). Follow the ones that fit the job.`n`n" + ((@($les)[($nLes - 1)..0] | Select-Object -First 12) -join "`n")) (Join-Path $bbd 'LESSONS.md') 1000 }
+      if ($nLes) { Add-Part 70 ("## Lessons from the owner (newest first; details in BotBoard\LESSONS.md). Follow the ones that fit the job.`n`n" + ((@($les)[($nLes - 1)..0] | Select-Object -First 12) -join "`n")) (Join-Path $bbd 'LESSONS.md') 1400 }
     } catch {}
 
     # Chunk 13: which helpers this project has.
@@ -264,7 +274,7 @@ try {
         $changed = New-Object System.Collections.Generic.List[string]; $last = $null
         $sw = [Diagnostics.Stopwatch]::StartNew(); $seen = 0
         # Walk folder by folder and stop at the limit (a full listing first would ignore the limit: review finding 10).
-        $skipDirs = @('BotBoard', '.git', 'node_modules', '.venv', '__pycache__')
+        $skipDirs = @('BotBoard', '.claude', '.git', 'node_modules', '.venv', '__pycache__')
         $todo = New-Object System.Collections.Generic.Stack[string]; $todo.Push($cwd)
         while ($todo.Count -gt 0 -and $seen -le 5000 -and $sw.ElapsedMilliseconds -le 1500) {   # big folders: stop looking, never slow the chat
           $d = $todo.Pop()
@@ -273,7 +283,7 @@ try {
             foreach ($fp in [IO.Directory]::EnumerateFiles($d)) {
               $seen++; if ($seen -gt 5000) { break }
               $nm = [IO.Path]::GetFileName($fp)
-              if ($nm -in @('AGENTS.md', 'CLAUDE.md')) { continue }
+              if ($nm -in @('AGENTS.md', 'CLAUDE.md', 'desktop.ini', 'Thumbs.db') -or $nm.StartsWith('~$')) { continue }   # ~$: a document open in Word
               $wt = [IO.File]::GetLastWriteTime($fp)
               if ($wt -gt $cutoff) { $changed.Add($fp.Substring($cwd.TrimEnd('\').Length + 1)); if (-not $last -or $wt -gt $last) { $last = $wt } }
             }
@@ -296,6 +306,12 @@ try {
           $list = ($changed | Select-Object -First 5) -join ', '
           Add-Part 22 "CHANGED SINCE THE LAST NOTE (no AI change is on record, so probably the owner): $($changed.Count) file(s): $list. Mention it in a few words in your first line (`"You changed X since last time.`"); write no note unless asked."
         }
+        elseif ($changed.Count -gt 0 -and ((Get-Date) - $last).TotalMinutes -lt 15 -and -not @(Get-ChildItem -LiteralPath (Join-Path $cwd 'BotBoard\saved_chats') -Filter 'claude_*.jsonl' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $last }).Count) {
+          # Two chats at once (audit 12-29): the second was told to write the first one's note while that one was still working.
+          # A chat that ended was saved as it closed, after its last change: that one gets its note below.
+          $list = ($changed | Select-Object -First 5) -join ', '
+          Add-Part 22 "ANOTHER CHAT MAY STILL BE WORKING HERE: $($changed.Count) file(s) changed since the last note, the last at $($last.ToString('h:mm tt')): $list. Leave those files alone and write no note for that chat. After your first line, say: `"Another chat, or you, changed <file> <n> minutes ago, so I'm leaving that alone. Was it a chat you've closed? Tell me and I'll write its note.`" With a yes: write its note from those files, BotBoard\guard_log.txt and the newest chat in BotBoard\saved_chats\, and take its name off the card it had claimed."
+        }
         elseif ($changed.Count -gt 0) {
           $list = ($changed | Select-Object -First 5) -join ', '
           Add-Part 22 "LAST CHAT LEFT NO NOTE: $($changed.Count) file(s) changed after the newest catch-up note ($($noteAt.ToString('yyyy-MM-dd h:mm tt')); last change $($last.ToString('h:mm tt'))): $list. In your first line say `"Last chat left no note; I wrote one from the record.`" Then write the note from those files, BotBoard\guard_log.txt and the newest chat in BotBoard\saved_chats\ (Claude or Codex). An 'asked' line in the log only means a box was shown: before you write that something was deleted or sent, check. Mark it unconfirmed."
@@ -307,12 +323,23 @@ try {
     $size = { param($s) [Text.Encoding]::UTF8.GetByteCount($s) + 2 }
     $left = $limit - 500   # room for the list of what was shortened
     $short = New-Object System.Collections.Generic.List[string]
+    # Which lines of the page didn't fit, so a chat reads those and not the whole page (12-29: a 5,000-word plan for six missing rules).
+    function Get-LeftOut([string]$file, [string[]]$rest) {
+      $rest = @($rest | ForEach-Object { ($_ -replace '^- ', '').Trim() } | Where-Object { $_ }); if (-not $rest.Count) { return $file }
+      try { $fl = Read-NvLines $file } catch { return $file }
+      $at = { param($x) for ($i = 0; $i -lt $fl.Length; $i++) { if (($fl[$i] -replace '^\s*- ', '').Trim() -eq $x) { return $i + 1 } }; return 0 }
+      $a1 = & $at $rest[0]; $z1 = & $at $rest[$rest.Count - 1]
+      if ($a1 -gt 0 -and $z1 -ge $a1) { return "$file, lines $a1 to $z1" }
+      return $file
+    }
     foreach ($q in $parts) { if (-not $q.More) { $left -= (& $size $q.T) } }
+    # Kept free for the later ones, so a long start page can't push out the lessons and how the owner likes to work (audit 12-29).
+    # Each part leaves room for the ones after it (review 12-29: a long "About you" still pushed them out).
+    $holdFor = { param($o) $h = 0; foreach ($p2 in $parts) { if ($p2.More -and $p2.O -gt 40 -and $p2.O -gt $o) { $h += [Math]::Min([Math]::Min((& $size $p2.T), $p2.Cap), $(if ($p2.O -eq 60) { 1500 } elseif ($p2.O -eq 70) { 1400 } else { 800 })) } }; return $h }
     foreach ($q in ($parts | Where-Object { $_.More } | Sort-Object O)) {
-      $room = [Math]::Min($q.Cap, $left)
+      $room = [Math]::Min($q.Cap, ($left - (& $holdFor $q.O)))
       if ((& $size $q.T) -gt $room) {
-        $tail = "(NOT ALL OF IT. The rest is in $($q.More). Until you've read it, don't say what it does or doesn't hold.)"
-        $short.Add($q.More)
+        $tail = $(if ((Split-Path $q.More -Leaf) -eq 'LESSONS.md') { '(There are more in BotBoard\LESSONS.md: look there before a job they may be about.)' } else { "(NOT ALL OF IT. The rest is in $($q.More). Until you've read it, don't say what it does or doesn't hold.)" })
         $room -= (& $size $tail); $keepL = New-Object System.Collections.Generic.List[string]; $used = 0
         foreach ($l in $q.T.Split("`n")) {
           $n = [Text.Encoding]::UTF8.GetByteCount($l) + 1
@@ -322,11 +349,13 @@ try {
           }
           $keepL.Add($l); $used += $n
         }
+        # Lessons are looked up per job, by tag: no need to read them all first.
+        if ((Split-Path $q.More -Leaf) -ne 'LESSONS.md') { $al = $q.T.Split("`n"); $k0 = $keepL.Count; for ($i = 0; $i -lt $keepL.Count; $i++) { if ($keepL[$i] -cne $al[$i]) { $k0 = $i; break } }; $short.Add((Get-LeftOut $q.More @($al | Select-Object -Skip $k0))) }
         $q.T = ($keepL -join "`n").TrimEnd() + "`n" + $tail
       }
       $left -= (& $size $q.T)
     }
-    if ($short.Count) { Add-Part 11 "FIRST, before you answer: parts of this note didn't fit. Open and read in full: $($short -join '; ')." }
+    if ($short.Count) { Add-Part 11 "FIRST, before you answer: parts of this note didn't fit. Open and read now: $($short -join '; '). Where lines are given, only those." }
     $ctx = (($parts | Sort-Object O | ForEach-Object { $_.T }) -join "`n`n")
   } else {
     $ctx = 'BotBoard is installed, but this folder has no Bot Board yet. If the user wants one, offer: "Set up my project".'

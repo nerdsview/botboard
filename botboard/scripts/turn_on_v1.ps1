@@ -19,7 +19,7 @@ $listFile = Join-Path $nvHome 'projects.txt'
 function Read-List { if (Test-Path -LiteralPath $listFile) { return @([IO.File]::ReadAllLines($listFile, [Text.Encoding]::UTF8) | Where-Object { $_.Trim() }) } else { return @() } }
 function Set-Prop($o, [string]$n, $v) { if ($o.PSObject.Properties[$n]) { $o.$n = $v } else { $o | Add-Member -NotePropertyName $n -NotePropertyValue $v } }
 
-if ($List) { $l = @(Read-List); if ($l.Count) { $l } else { 'BotBoard is not on for any project yet.' }; exit 0 }
+if ($List) { $l = @(Read-List | ForEach-Object { if ([IO.Directory]::Exists($_)) { $_ } else { "$_  (not there now: moved, renamed, or on another drive)" } }); if ($l.Count) { $l } else { 'BotBoard is not on for any project yet.' }; exit 0 }
 try {
   if (-not $Project) { throw 'say which folder: -Project "<folder>"' }
   if (-not (Test-Path -LiteralPath $Project -PathType Container)) { throw "there is no folder $Project" }

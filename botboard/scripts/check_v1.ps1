@@ -115,7 +115,7 @@ if ($Online) {
     $rs = $rq.GetResponse(); try { $txt = (New-Object IO.StreamReader($rs.GetResponseStream())).ReadToEnd() } finally { $rs.Dispose() }
     $new = ([string]($txt | ConvertFrom-Json).tag_name).TrimStart('v', 'V')
     if (-not $ver -or -not $new) { throw 'no version found' }
-    if ([version]$new -gt [version]$ver) { Say 'NOTE' "BotBoard $new is out; this is $ver. To update, paste: $installLine" } else { Say 'OK' "This is the newest version ($ver)." }
+    if ([version]$new -gt [version]$ver) { Say 'NOTE' "BotBoard $new is out; this is $ver. To update, with their yes: powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'install_v1.ps1')`" -Update (or they paste the install line again: $installLine)" } else { Say 'OK' "This is the newest version ($ver)." }
   } catch { Say 'NOTE' "Couldn't check for a newer version ($($_.Exception.Message))." }
 }
 Write-Output "RESULT: $($n.FIX) to fix, $($n.NOTE) to know, $($n.OK) fine."
