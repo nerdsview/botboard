@@ -248,7 +248,7 @@ try {
     # The day's work is backed up and searchable the same day (12-27), and this chat's small notes in the temp folder go.
     try { Start-NvBackup $cwd 'a chat ended' -AtEnd } catch { Write-Err $dir "backup at the end of a chat: $($_.Exception.Message)" }
     try { Start-Process -FilePath 'powershell' -WindowStyle Hidden -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'find_v1.ps1')`"", '-Project', (Format-NvArg $cwd), '-Index') } catch {}
-    foreach ($k in 'first', 'said', 'rules', 'plan') { $cf = Get-ChatFile $k $sid; if ($cf -and [IO.File]::Exists($cf)) { try { [IO.File]::Delete($cf) } catch {} } }
+    foreach ($k in 'first', 'said', 'rules', 'plan', 'back') { $cf = Get-ChatFile $k $sid; if ($cf -and [IO.File]::Exists($cf)) { try { [IO.File]::Delete($cf) } catch {} } }
   }
   if ($ev -eq 'PreCompact') {
     # A backup too, with this chat in it (12-25): in the background, at most every 30 minutes.

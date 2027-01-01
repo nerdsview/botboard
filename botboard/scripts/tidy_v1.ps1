@@ -83,11 +83,11 @@ try {
   $since = $now.AddDays(-30)
   $nChats = @(Get-ChildItem -LiteralPath (Join-Path $bb 'saved_chats') -Filter *.jsonl -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $since }).Count
   $gAll = @(Lines (Join-Path $bb 'guard_log.txt') | Where-Object { $d = DateIn $_; $d -and $d -ge $since.Date })
-  $nAsked = @($gAll | Where-Object { $_ -match ' asked: ' }).Count
+  $nAsked = @($gAll | Where-Object { $_ -match ' asked: | handed back once: ' }).Count
   $nCopies = @($gAll | Where-Object { $_ -match '^\S+ \S+ copy kept: ' }).Count
   $nDec = @((Lines (Join-Path $bb 'DECISIONS.md')) | Where-Object { $_ -match '^## ' -and ($d = DateIn $_) -and $d -ge $since.Date }).Count
   $nLes = @((Lines (Join-Path $bb 'LESSONS.md')) | Where-Object { $_ -match '^## ' -and ($d = DateIn $_) -and $d -ge $since.Date }).Count
-  $month = "Last 30 days: $nChats chats saved, $nCopies copies kept before changes, $nAsked risky steps stopped to ask you, $nDec decisions and $nLes lessons recorded."
+  $month = "Last 30 days: $nChats chats saved, $nCopies copies kept before changes, $nAsked risky steps stopped for a second look, $nDec decisions and $nLes lessons recorded."
 
   $r = New-Object System.Text.StringBuilder
   [void]$r.AppendLine("# Monthly check, $($now.ToString('yyyy-MM-dd h:mm tt'))"); [void]$r.AppendLine('')

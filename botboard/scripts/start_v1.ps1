@@ -28,7 +28,8 @@ try {
     # Saved chats and file copies can hold anything a chat has read, passwords too: Git leaves them out (review 12-24).
     try {
       $gi = Join-Path $cwd 'BotBoard\.gitignore'
-      if (-not $Check -and -not (Test-Path -LiteralPath $gi)) { [IO.File]::WriteAllText($gi, "# Made by BotBoard. Saved chats and copies can hold private things, so Git leaves them out.`nsaved_chats/`ncopies/`nreviews/`nguard_log.txt`nINDEX.md`n", (New-Object Text.UTF8Encoding $false)) }
+      if (-not $Check -and -not (Test-Path -LiteralPath $gi)) { [IO.File]::WriteAllText($gi, "# Made by BotBoard. Saved chats and copies can hold private things, so Git leaves them out.`nsaved_chats/`ncopies/`nreviews/`nguard_log.txt`nINDEX.md`ndeleted/`n", (New-Object Text.UTF8Encoding $false)) }
+      elseif (-not $Check -and ($g0 = Read-NvText $gi).StartsWith('# Made by BotBoard') -and $g0 -notmatch '(?m)^deleted/') { [IO.File]::AppendAllText($gi, "$(if (-not $g0.EndsWith("`n")) { "`n" })deleted/`n", (New-Object Text.UTF8Encoding $false)) }
     } catch {}
     $limit = 9500
     $parts = New-Object System.Collections.Generic.List[object]
@@ -42,7 +43,7 @@ try {
     if (-not $Check) { try { $rf = Get-ChatFile 'rules' ([string]$in.session_id); if ($rf) { [IO.File]::WriteAllText($rf, ($rules -join "`n"), (New-Object Text.UTF8Encoding $false)) } } catch {} }
     if ($rn -and $rn.New.Count) { Add-Part 26 "BotBoard was updated, and this Bot Board with it: $($rn.New.Count) page(s) got their new version ($(($rn.New | Select-Object -First 6) -join ', ')$(if ($rn.New.Count -gt 6) { ', ...' })). The old ones are in BotBoard\copies.$(if ($rn.Kept.Count) { " Left as they were, because someone changed them: $($rn.Kept -join ', ')." }) Tell the owner in half a sentence, once." }
     if ($exg -and $exg.Count) { Add-Part 68 "BotBoard took its own unused example lines off $($exg -join ', ') (nothing of the owner's; the pages as they were are in BotBoard\copies). No need to mention it." }
-    if ($gone.Count) { Add-Part 21 ("$(Format-PageLoss $gone) Tell the owner in one line, with a suggested answer: `"<what> is no longer as you decided it. Shall I put it back? (Yes, unless you changed it yourself.)`" Another chat, another AI or a script may have done it. With a yes, put back only those lines from that copy.") }
+    if ($gone.Count) { Add-Part 21 ("$(Format-PageLoss $gone) Another chat, another AI or a script may have done it. Sort it out yourself, without a question: look at the page. Did the owner ask for it (DECISIONS.md, the newest notes), or is it still true in other words? Then it's fine: say nothing. Lost by a script, another chat or another AI? Put only those lines back from that copy and say so in one line. No sign of that? Then leave it, and say one line, not a question: `"<what> is no longer on your Bot Board; say 'put it back' if that wasn't you.`"") }
     # Set up, but its blanks were never filled in: a setup that was broken off (audit 12-29).
     if ($text.Contains('{PURPOSE_ONE_SENTENCE}')) { Add-Part 12 'SETUP STOPPED HALFWAY here: the start page still has its blanks. Say so in one line and offer to finish it now (they can say "Continue setup").' }
     # "Where things stand" is handed to every chat. It's meant to be a few lines; in a real project it reached 900 words (12-29).
@@ -118,9 +119,12 @@ try {
       # What the chats need from the owner (12-25). Shown only when something is waiting.
       # Each block on its own: a page that is damaged or locked must not take the whole first line with it (review 12-25).
       $wait = @(); try { $wait = @(Get-WaitingList $bb) } catch {}
+      # Only what stops work is worth the owner's time (01-01: "Waiting for you: 46" stood above every chat; about half were long answered).
+      $stop = @($wait | Where-Object { $_.Blocks }); $ans = @($wait | Where-Object { -not $_.Blocks -and $_.Suggest })
+      if ($stop.Count) { $first += " Waiting for you: $(& $cut $stop[0].What 70)$(if ($stop.Count -gt 1) { " (+$($stop.Count - 1) more)" })." }
       if ($wait.Count) {
-        $first += " Waiting for you: $($wait.Count)."
-        Add-Part 24 ("Waiting for the owner (BotBoard\WAITING.md; they can say `"What's waiting for me?`"): " + (($wait | Select-Object -First 3 | ForEach-Object { $q1 = "$($_.What)$(if ($_.Suggest) { " (suggested: $($_.Suggest))" })"; if ($q1.Length -gt 180) { $q1.Substring(0, 177) + '...' } else { $q1 } }) -join '; ') + $(if ($wait.Count -gt 3) { "; and $($wait.Count - 3) more" }) + '. Oldest first. Ask at most two, and only when they help with what the owner is doing now. If this chat gets an answer, mark that row answered.' + $(if ($wait.Count -gt 12) { " $($wait.Count) is too many to be any use: when this chat's job is done, quietly go through them without asking the owner. One that DECISIONS.md or a newer note already answers, or that no longer matters, gets State 'no longer needed: <why>'." }))
+        $show = @($stop) + @($wait | Where-Object { -not $_.Blocks })
+        Add-Part 24 ("Open questions for the owner (BotBoard\WAITING.md, $($wait.Count)): " + (($show | Select-Object -First 3 | ForEach-Object { $q1 = "$($_.What)$(if ($_.Suggest) { " (suggested: $($_.Suggest))" })"; if ($q1.Length -gt 180) { $q1.Substring(0, 177) + '...' } else { $q1 } }) -join '; ') + $(if ($wait.Count -gt 3) { "; and $($wait.Count - 3) more" }) + ". Don't read them out. Ask one only when it stops what the owner wants now. Never start work from this list." + $(if ($ans.Count) { " This chat's job needs the answer, and it can be changed later? Go with the suggested one, mark the row `"went with it: <answer>`", and say so in one line when it matters." }) + $(if ($wait.Count -gt 5) { " $($wait.Count) is a pile: when this chat's job is done, quietly go through them. Already answered, done, or no longer matters: give it State 'no longer needed: <why>'. Nothing can go on without it: `"open, stops work`", then it shows in the first line." }))
       }
       # The week's summary: offered once a week, never pushed. The first visit sets the clock.
       if ($src -eq 'startup' -or $src -eq 'clear') { try {
@@ -203,7 +207,7 @@ try {
     }
     # One-time unlocks the owner gave (12-25): what chats can do here without asking them to do it.
     $ul = @(); try { foreach ($r in (Get-TableRows (Join-Path $cwd 'BotBoard\How we do things\What chats can do here.md') '^# ')) { if ($r[0]) { $ul += "$($r[0])$(if ($r.Count -ge 3 -and $r[2]) { " (LIMIT: $($r[2]))" })" } } } catch {}
-    if ($ul.Count) { Add-Part 66 "The owner set these up so chats can do them (BotBoard\How we do things\What chats can do here.md). Do them yourself instead of handing them over: $(($ul | Select-Object -First 8) -join '; ')$(if ($ul.Count -gt 8) { "; and $($ul.Count - 8) more there" }). Keep to each limit; risky steps still ask." }
+    if ($ul.Count) { Add-Part 66 "The owner set these up so chats can do them (BotBoard\How we do things\What chats can do here.md). Do them yourself instead of handing them over: $(($ul | Select-Object -First 8) -join '; ')$(if ($ul.Count -gt 8) { "; and $($ul.Count - 8) more there" }). Keep to each limit." }
 
     # Dropped in by the owner, from another AI or anywhere, and not on the list yet (12-27).
     try {
@@ -220,13 +224,15 @@ try {
     } catch {}
 
     # Boards set up before 12-25 don't have this rule on their start page yet.
-    if ($text -notmatch 'Do it yourself if you can') { Add-Part 41 "Do it yourself if you can: before handing the owner a step, try it with what you have. Leave them only what truly needs them (a sign-in, a password, a payment, a choice), and offer the one-time step that would let chats do it from then on; once done, note it in BotBoard\How we do things\What chats can do here.md. Risky steps still ask." }
+    if ($text -notmatch 'Do it yourself') { Add-Part 41 "Do it yourself if you can: before handing the owner a step, try it with what you have. Leave them only what truly needs them (a sign-in, a password, a payment, a choice), and offer the one-time step that would let chats do it from then on; once done, note it in BotBoard\How we do things\What chats can do here.md." }
     # The same for the rules added 12-27, on a start page someone changed by hand.
     $add = @()
     if ($text -notmatch '(?i)at most two') { $add += "At most two questions at a time, each with a suggested answer. BotBoard\WAITING.md is the only list of them; don't ask one again unless it blocks what the owner just asked for." }
     if ($text -notmatch '(?i)five minutes') { $add += 'Before a job longer than five minutes, say how long; speak up when it runs over.' }
-    if ($text -notmatch '(?i)quietly') { $add += 'Look after the Bot Board quietly: the search list, copies and backups rebuild themselves, and a list that is a little behind is fine. Never raise them with the owner unless something was lost.' }
-    if ($text -notmatch '(?i)only the owner starts building') { $add += "Only the owner starts building, and a yes covers that one part; no chat can say yes for them. `"How do we...?`" gets an answer or a plan, not a build. Prove it on the real thing first, in its smallest form; after two fixes in a row that don't work, stop and suggest the simplest test." }
+    if ($text -notmatch '(?i)rebuild themselves|quietly') { $add += 'Look after the Bot Board quietly: the search list, copies and backups rebuild themselves, and a list that is a little behind is fine. Never raise them with the owner unless something was lost.' }
+    if ($text -notmatch '(?i)A question gets an answer') { $add += 'A question gets an answer, not a change. Clearly asked for a change? Make it without asking first. Can''t tell which? Answer, then ask in one line: "Want me to change it?"' }
+    if ($text -notmatch '(?i)click Allow') { $add += "Asked for it is the yes, for the whole job: don't ask again for its next step. Try another way before you hand the owner a step, and never ask them to click Allow. Ask first only before you spend or sign up, send or publish, delete for good what has no copy, or change their originals, a decision or a rule." }
+    if ($text -notmatch '(?i)only the owner starts building') { $add += "Only the owner starts building, and a yes covers that one part; no chat can say yes for them. Prove it on the real thing first, in its smallest form; after two fixes in a row that don't work, stop and suggest the simplest test." }
     if ($text -notmatch '(?i)how sure:') { $add += "A hard question? End with `"How sure: 3/5`", why, and what would raise it; count what was checked, not a feeling (rule 45 in BotBoard\Rules). Under 4 and it matters, or a choice that's hard to undo: offer a second opinion from the Reviewer. A short answer with more worth telling ends with: Say `"more`" for the details." }
     $pt1 = ''; try { $pt1 = Read-NvText (Join-Path $cwd 'BotBoard\PLAN.md') } catch {}
     if ($pt1 -and $pt1 -notmatch '(?m)^\W*Now:') { $add += "PLAN.md has no Now line yet. Put one under its first lines, from what the owner last said: `"**Now:** planning`", `"**Now:** building <part>`" (with their words) or, for work that just goes on, `"**Now:** under way`". While it says planning, nothing gets built." }
@@ -243,7 +249,7 @@ try {
       $me = if ($in.session_id) { ([string]$in.session_id) -replace '[^A-Za-z0-9-]', '' } else { 'none' }
       Start-Process -FilePath 'powershell' -WindowStyle Hidden -ArgumentList (@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$sv`"", '-ImportCodex', '-CatchUp', '-Current', $me, '-Project', (Format-NvArg $cwd)) + $(if ($rn -and $rn.Version -and $rn.Was -ne $rn.Version) { @('-Redo') } else { @() }))
       # Notes the steps left about chats that never ended properly: BotBoard's own files in the temp folder, over a week old.
-      try { Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Filter 'botboard_*.txt' -File | Where-Object { $_.Name -match '^botboard_(first|said|rules|plan)_[A-Za-z0-9-]+\.txt$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-7) } | ForEach-Object { [IO.File]::Delete($_.FullName) } } catch {}
+      try { Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Filter 'botboard_*.txt' -File | Where-Object { $_.Name -match '^botboard_(first|said|rules|plan|back)_[A-Za-z0-9-]+\.txt$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-7) } | ForEach-Object { [IO.File]::Delete($_.FullName) } } catch {}
       # A board made by an older BotBoard gets the pages added since (12-25). Only missing ones; nothing is replaced.
       $hb = Join-Path (Split-Path $PSScriptRoot -Parent) 'skills\setup\templates\home_base'
       foreach ($np in @('WAITING.md', 'How we do things\What chats can do here.md')) {

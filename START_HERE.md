@@ -1,15 +1,16 @@
 # BotBoard 0.2: start here
 
 **What it is:** a Bot Board for your project. Every AI chat works from it: it keeps your decisions, the ideas you
-dropped, lessons, notes between chats and every chat itself, and asks before steps that can't be undone.
+dropped, lessons, notes between chats and every chat itself, and keeps a copy before files change.
 
-**What the safety check covers:** file changes and commands on this computer, and sending through connected apps. Before a
-command that does more than look, it copies the project files that aren't in your last backup yet, and carries on. **It asks before what it sees as a bigger
-step:** deleting a folder or something it has no copy of, sending something out of your computer, changing one of your originals, or changing a file that's
-already there outside your project. It knows the common ways to do these, not every possible one, and a very large batch of new files (over 500, or
-200 MB) isn't copied until the next backup. If something you decided disappears from the Bot
-Board or is reworded, by a script, another chat or another AI, the next message or chat tells you, with the old version kept. It does **not** watch clicks or typing in a web browser; there,
-the AI follows the same written rules only.
+**It doesn't stop you with permission boxes.** Before a command that does more than look, BotBoard copies the project files that aren't in your last
+backup yet, and carries on. (A very large batch, over 500 files or 200 MB: Claude is told to make a backup first.) When Claude is about to delete something there's no copy of, change one of your originals, or send something out, BotBoard sends it back once, to
+Claude and not to you: do it a safer way, or go on if you asked for it. What a chat removes, it moves to `BotBoard\deleted`, so "Put it back" still works. It knows the common ways to do these, not every possible one.
+Something you decided got lost from the Bot Board? The chat puts it back from a copy, or tells you in one line.
+
+**What decides the rest is Claude's own permission setting.** Click the mode name under the message box: on **Auto**, Claude checks risky steps by itself
+instead of asking you, and the app remembers that for the folder. BotBoard never changes that setting; it's your click. Files outside your project and clicks in
+a web browser aren't copied or checked by BotBoard. Want its boxes back before steps that can't be undone? Say "Ask me more often."
 
 **You need:** the Claude desktop app (Windows for now) and a paid Claude plan. **Nothing else to install:** no Python, Git or Node. BotBoard uses what's
 already in Windows, and setup makes every page it needs. This is an early version: start with a project
@@ -26,8 +27,8 @@ welcome email, if you got one) and say what you see. A screenshot helps.
 
    > Install BotBoard: download https://github.com/nerdsview/botboard/releases/latest/download/BotBoard_addon.zip to my Downloads folder, unzip it to Documents\BotBoard\addon, then follow INSTALL_FOR_CLAUDE.md inside it. If this chat can't save files on my own PC, and can't start Claude Code there, don't pretend to do it: tell me this chat can't install BotBoard, and that I need to open the Claude desktop app on my Windows PC, go to the Code tab, start a chat in my project's folder and paste this line there.
 
-3. Click **Allow** when Claude asks. Once it's installed, it asks to set up your project in that folder: say **yes** and answer
-   a few short questions.
+3. Click **Allow** when Claude asks. (Fewer clicks: first choose **Auto** under the message box.) Once it's installed, it asks to set up your
+   project in that folder: say **yes** and answer a few short questions.
 4. When it says it's done, open a **new chat in the same folder** and get going. BotBoard is on from that chat.
 
 **Where things go:** `Documents\BotBoard` is the program itself, like any installed app. Your project stays in its own folder,
@@ -53,12 +54,13 @@ the safety check and chat saving are off.
 - **To stop:** press the app's **Stop** button (or Esc), then say "Stop" and it tells you what's half-done.
 - **"Put it back"** undoes a change it made to a file.
 - **"Find ..."** searches everything the project has saved.
-- **"What's waiting for me?"** lists the questions your chats need you to answer, each with a suggested answer.
+- **"What's waiting for me?"** lists the few questions only you can answer, each with a suggested answer.
 - **"This week"** gives a short summary of what got done, what was decided and what's stuck.
 - **"Check my setup"** finds what isn't working and fixes what it can.
 
 **Tips:**
 - **It plans first, and builds when you say so.** Say "build it" (or ask for one thing) when you're ready. Say "keep planning" any time.
+- **Ask a question and you get an answer;** nothing is changed for it. Ask for a change and it's made. If it isn't clear which one you mean, it asks.
 - **"Did we already try this?"** It searches every saved chat (Claude's and Codex's), your decisions and dropped ideas, and
   tells you what was tried, when, and how it went.
 - **"Make that a rule from now on."** It goes on your list of rules, and every new chat is handed that list.
@@ -106,7 +108,7 @@ app (it has a free plan): Create New Project, then Add Folder.
 | A chat doesn't know your project | It was started in another folder, or online | Start a new chat in the project's main folder, and say "Check my setup" |
 | You pasted the linking message into ChatGPT or Gemini, and its first line isn't LINKED | It can't open the folder, and may be guessing | Say "How do I add ChatGPT?" in a Claude chat in the folder, and use a **new** chat in the app it names. An old chat can't be switched over |
 | It installs, but new chats don't mention BotBoard, on a work or school PC | Some of them block the small programs it runs on | Use your own PC, or ask whoever looks after that one |
-| You're asked for permission all the time | A box that starts with "BotBoard:" is ours, and only comes for what can't be undone. **All other boxes are Claude's own** | Click the mode name under the message box and choose **Auto**: Claude then checks risky steps by itself instead of asking you each time. Grayed out? Choose "Accept edits". Want more questions from BotBoard instead? Say "Ask me more often" |
+| You're asked for permission all the time | Those boxes are Claude's own. BotBoard shows none (from version 0.2.3; a box that starts with "BotBoard:" means you have an older one) | Say "Update BotBoard". Then click the mode name under the message box and choose **Auto**: Claude then checks risky steps by itself, and the app remembers it for that folder. Grayed out? Choose "Accept edits" |
 | You're on your phone | Phone chats can't open the folder by themselves | Do this part at your PC, or use a Claude Project with BotBoard's instructions in it, while your PC is on |
 
 ## In a Claude Project

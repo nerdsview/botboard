@@ -4,12 +4,14 @@ This project keeps everything in `BotBoard\`: it is the **one source of truth**.
 `BotBoard\START_PAGE.md` and follow it.** If the BotBoard add-on for Claude is running ("BotBoard found at ..."), it keeps the
 copies and saves the chat; the rest below is still yours to do. Otherwise, all of it is:
 
-- **Ask the owner first** before you delete anything; send, share or publish; spend or sign up; work outside
-  this folder; change the owner's originals (listed in `BotBoard\SOURCES.md`); or change a decision or rule.
-- **Plan first; build when the owner says so.** `BotBoard\PLAN.md` has a **Now** line: `planning`, `building <part>` or `under way`. "How do we...?"
-  gets an answer, not a build. No AI can say yes for the owner.
-- **Ask at most two questions at a time.** `BotBoard\WAITING.md` is the only list of them.
-- **Keep a copy** before changing a file: `BotBoard\copies\<yyyyMMdd>\<path with \ as __>__<HHmmss><ending>` (e.g. `Drafts__ch2__141402.txt`).
+- **Ask the owner first** only before you spend or sign up; send, share or publish; delete for good something with no copy; change the
+  owner's originals (listed in `BotBoard\SOURCES.md`); or change a decision or rule. Asked for it? That is the yes, for the whole job.
+- **Everything else: do it yourself, to the end.** Look it up, or try another way, before you hand the owner a step or a question.
+- **Plan first; build when the owner says so.** `BotBoard\PLAN.md` has a **Now** line: `planning`, `building <part>` or `under way`. No AI can
+  say yes for the owner.
+- **A question gets an answer, not a change.** Clearly asked for a change? Make it without asking. Can't tell which? Answer, then ask in one line.
+- **Ask at most two questions at a time, and only ones that stop the work.** `BotBoard\WAITING.md` is the only list of them.
+- **Keep a copy** before changing a file, also outside this folder: `BotBoard\copies\<yyyyMMdd>\<path with \ as __>__<HHmmss><ending>` (e.g. `Drafts__ch2__141402.txt`).
 - **Claim a job before you start it:** write `Taken by: <your name>, <date and time>` on its card in
   `BotBoard\PLAN.md`, and leave cards another chat has taken alone. Mark it `Done by:` (or remove it) when you stop.
 - **Find old work** before starting: `powershell -NoProfile -ExecutionPolicy Bypass -File BotBoard\tools\find_v1.ps1 -Project . -Words "<key words>"`

@@ -125,9 +125,10 @@ function Get-WaitingList([string]$base) {
   $out = @()
   foreach ($r in (Get-TableRows (Join-Path $base 'WAITING.md') '^# ')) {
     if ($r.Count -lt 3 -or -not $r[1]) { continue }
-    # Chats write it in their own words (pottery project, 12-29: "no longer needed" still counted as waiting). "Partly answered" stays open.
-    if ($r.Count -ge 5 -and $r[4] -match '(?i)^\W*(answered|done|dropped|closed|solved|settled|resolved|skipped|withdrawn|retired|cancell?ed|not needed|no longer|moot|overtaken|superseded|decided)\b') { continue }
-    $out += [pscustomobject]@{ Since = $r[0]; What = $r[1]; Suggest = $r[2] }
+    # Chats write it in their own words (pottery project, 12-29: "no longer needed" still counted as waiting). "Partly answered" stays open, unless it goes on to
+    # say it isn't needed any more. 01-01: "replaced by" and "went with it" (the chat took its own suggested answer) are closed too.
+    if ($r.Count -ge 5 -and $r[4] -match '(?i)^\W*(answered|done|dropped|closed|solved|settled|resolved|skipped|withdrawn|retired|cancell?ed|not needed|no longer|moot|overtaken|superseded|decided|replaced|went with)\b|\bno longer needed\b') { continue }
+    $out += [pscustomobject]@{ Since = $r[0]; What = $r[1]; Suggest = $(if ($r[2] -match '^\W*(-|none|n/?a)?\W*$') { '' } else { $r[2] }); Blocks = ($r.Count -ge 5 -and $r[4] -match '(?i)\b(blocks|blocking|stops (the )?work|stops everything)\b' -and $r[4] -notmatch "(?i)\b(not|nothing|no longer) (block|stop)|n't (block|stop)") }
   }
   # Oldest first; rows without a date after those, in the page's own order.
   $k = 0; foreach ($o in $out) { $o | Add-Member -NotePropertyName Order -NotePropertyValue ("{0}{1:0000}" -f $(if ($o.Since -match '(\d{4}-\d\d-\d\d)') { $Matches[1] } else { '9999-99-99' }), $k++) }
@@ -139,7 +140,7 @@ function Get-WaitingList([string]$base) {
 function Get-FirstLineFile([string]$session) { return (Get-ChatFile 'first' $session) }
 # Small notes the steps leave each other about one chat, in the temp folder: "first" (its first line), "said" (what the owner
 # typed lately, as plain words, to know which files they named), "rules" (the rules it was handed), "plan" (turned back once
-# while planning). Deleted when the chat ends; the start step clears what is left after a week.
+# while planning), "back" (what the safety check handed back to the AI once). Deleted when the chat ends; the start step clears what is left after a week.
 function Get-ChatFile([string]$kind, [string]$session) {
   $id = $session -replace '[^A-Za-z0-9-]', ''
   if (-not $id) { return $null }
@@ -327,6 +328,15 @@ function Get-PageLoss([string]$rel, [string]$old, [string]$new, [string]$blank =
     $longer = $false
     if ($l.Length -ge 12) { for ($i = $all.IndexOf("`n" + $l, [StringComparison]::Ordinal); $i -ge 0; $i = $all.IndexOf("`n" + $l, $i + 1, [StringComparison]::Ordinal)) { if ($all.Substring($i + 1 + $l.Length, [Math]::Min(2, $all.Length - $i - 1 - $l.Length)) -match '^(\s|[.,;:!?)|*"][\s*]|$)') { $longer = $true; break } } }
     if ($longer) { continue }
+    # A table row that got something added inside one of its cells (01-01: "Partly reopened ..." in the reason of a dropped idea raised a false alarm).
+    if ($l -match '^\|.*\|$') {
+      $c0 = $l.Trim('|').Split('|'); foreach ($r1 in $nl) {
+        if (-not $r1.StartsWith('|')) { continue }; $c1 = $r1.Trim('|').Split('|'); if ($c1.Count -ne $c0.Count) { continue }; $same = $true
+        for ($i = 0; $i -lt $c0.Count -and $same; $i++) { $x0 = $c0[$i].Trim(); $x1 = $c1[$i].Trim(); $same = ($x1 -ceq $x0 -or ($x0 -and $x1.StartsWith($x0, [StringComparison]::Ordinal) -and $x1.Substring($x0.Length) -match '^(\s|[.,;:!?)*"]+(\s|$))')) }
+        if ($same) { $longer = $true; break }
+      }
+      if ($longer) { continue }
+    }
     $what = $(if ($page -eq 'DECISIONS.md' -and $head) { $head } elseif ($l -match '^\|\s*\d{4}-[^|]*\|\s*([^|]+?)\s*\|') { $Matches[1] } else { $l -replace '\*\*', '' })
     if ($what.Length -gt 90) { $what = $what.Substring(0, 87) + '...' }
     if (-not $out.Contains($what)) { $out.Add($what) }

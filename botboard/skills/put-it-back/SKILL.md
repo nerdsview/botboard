@@ -25,6 +25,8 @@ every copy ("copy kept: <file> -> <copy>", or "safety copy: ..." for a file that
 4. **Say what you did:** "Put back `Drafts\chapter10.txt` as it was at 2:14 PM. Today's version is kept too."
 5. Add a catch-up note. Never delete copies.
 
+**Something a chat took away instead of deleting it** is in `BotBoard\deleted\<date>\`, under its old path. Look there first for a deleted file or folder, and move it back.
+
 ## From a backup (no copy, a deleted folder, "everything as it was on Tuesday")
 
 No copy? Say so plainly, and look in the backups. Always use the restore step, never unzip by hand: big files that didn't change are in an

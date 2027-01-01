@@ -1,10 +1,12 @@
 # NerdsView before-action step, version 1 (chunk 4; outside-review fixes 2026-12-19).
-# THE RULE (12-31): keep a copy and carry on. It asks only when something can't be put back (a folder, a delete it keeps no copy of, too many
-# files changed since the last backup), when something leaves the computer, or for the owner's originals and BotBoard's own switch and program.
-# Before, a real project got 50 boxes in a week: 48 times yes, and the work stood still for 10.7 hours, one night for 7. Claude's own permission
-# setting still decides everything else; a box from here also stops a chat that Claude itself would have let through.
-# "guard_mode" in nerdsview_settings.json: "careful" asks about all of the list below, "block" blocks it instead.
-# Reads the tool call on stdin. Prints an "ask" verdict (or blocks, in block mode) for:
+# THE RULE (01-01, 0.2.3): NO BOXES. It keeps copies and carries on, and never stops the owner with a question.
+# Why: a verdict of "ask" overrules the owner's own setting. Even on Auto it put up a box with only "Allow once", never "don't ask again": a real
+# project got 80 of them in a week, and work stood still for hours. With no verdict, Claude's own permission setting decides, as in any other chat.
+# Some things are handed back to the AI once, as a note the owner never sees: deleting what has no copy, changing more at once than copies can be kept of, the owner's originals, BotBoard's own
+# program and switch, files that look like keys or passwords, deleting chats, and sending or publishing. Doing it again goes through.
+# "guard_mode" in nerdsview_settings.json, for who wants boxes: "ask" = a box for what can't be put back, leaves the computer or is outside (as
+# 0.2.2), "careful" = a box for all of the list below, "block" = blocks it.
+# Reads the tool call on stdin. What it looks for:
 #   1 delete, 2 send/share/publish, 5 outside the project folder, 6 the owner's originals,
 #   7 the plan's rules: changing (not adding to) decisions, ruled-out ideas, the start page or a saved process. Asked only when something
 #     the owner has there would be gone or reworded (12-29: eight boxes in one evening for writing down what he had just said). A command or
@@ -12,10 +14,10 @@
 # 3 (private text into an outside service) and 4 (spend, sign up, accept terms) stay written rules,
 # except tools that submit forms, which ask. Browser clicks and typing are not checked (D40: ~1 s per click); written rules only.
 # Before a change to a file inside the project (file tools, and shell commands that write, move or delete files
-# they name or reach with a wildcard or a loop) it keeps a copy in BotBoard\copies\; when that's too many files, it asks (12-24).
+# they name or reach with a wildcard or a loop) it keeps a copy in BotBoard\copies\; too many files for that? Then the AI makes a backup first (01-01).
 # Best effort: a shell command can still reach files this can't see.
 # PowerShell only. Never breaks the chat. Outside a Bot Board it stays out of the way. Inside one, if the check
-# itself fails, it ASKS (never a silent allow).
+# itself fails, it says so in guard_log.txt and leaves the step to Claude's own permission setting ("ask" and up: a box).
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object Text.UTF8Encoding $false
 
@@ -51,10 +53,11 @@ function ConvertTo-PlainJson($o) {
   return [regex]::Replace(($o | ConvertTo-Json -Compress -Depth 5), '[^\x00-\x7F]', { param($m) '\u{0:x4}' -f [int][char]$m.Value })
 }
 function Get-GuardMode {
-  $m0 = 'ask'
+  $m0 = 'quiet'
   $cfg = Join-Path $script:base 'nerdsview_settings.json'
-  try { if (Test-Path -LiteralPath $cfg) { $c = Get-Content -LiteralPath $cfg -Raw -Encoding UTF8 | ConvertFrom-Json; if ($c.guard_mode) { $m0 = [string]$c.guard_mode } } } catch {}
-  if ($env:BOTBOARD_GUARD_MODE -eq 'careful' -and $m0 -ne 'block') { return 'careful' }   # for tests; can only make it stricter
+  try { if (Test-Path -LiteralPath $cfg) { $c = Get-Content -LiteralPath $cfg -Raw -Encoding UTF8 | ConvertFrom-Json; if ($c.guard_mode) { $m0 = ([string]$c.guard_mode).Trim().ToLowerInvariant() } } } catch {}
+  $order = @('quiet', 'ask', 'careful', 'block'); if ($order -notcontains $m0) { $m0 = 'quiet' }
+  $e0 = [string]$env:BOTBOARD_GUARD_MODE; if ($order -contains $e0 -and $order.IndexOf($e0) -gt $order.IndexOf($m0)) { return $e0 }   # for tests; can only make it stricter
   return $m0
 }
 function Send-Verdict([string]$why) {
@@ -70,6 +73,22 @@ function Send-Verdict([string]$why) {
   # The log can't know the answer: a chat once noted a delete as done that the owner had refused (audit 12-21).
   Write-Log "asked: $($script:tool) | (box shown; may not have been done) $why"
   exit 0
+}
+# Handed back to the AI, once: no box, the owner sees nothing of it. What was handed back is kept until the owner's next message (listen_v1), so
+# the same thing goes through the second time. Never three in a row (Claude's Auto setting starts asking the owner then), and ten a message at most.
+# The note file: "<how many in a row>|<what>" for each one handed back, "." for a step that came after it. $false = go on.
+function Send-Back($items) {
+  $mk = Get-ChatFile 'back' ([string]$script:in1.session_id); if (-not $mk) { return $false }
+  try {
+    $had = @(); if ([IO.File]::Exists($mk)) { $had = @((Read-NvText $mk).Split("`n") | Where-Object { $_ -match '^\d\|' } | ForEach-Object { $_.Substring(2) }) }
+    $new = @($items | Where-Object { $had -notcontains $_.Key } | Select-Object -First 3); $row = $script:backRow + 1
+    if (-not $new.Count -or $row -gt 2 -or $had.Count -ge 10) { return $false }
+    [IO.File]::AppendAllText($mk, (($new | ForEach-Object { "$row|$($_.Key)`n" }) -join ''), $utf8)
+  } catch { return $false }
+  $txt = "BotBoard (a note to you; the owner sees no box and needn't hear about this): " + (($new | ForEach-Object { "$($_.Why) $($_.Do)" }) -join ' ')
+  [Console]::Out.Write((ConvertTo-PlainJson @{ hookSpecificOutput = @{ hookEventName = 'PreToolUse'; permissionDecision = 'deny'; permissionDecisionReason = $txt } })); [Console]::Out.Flush()
+  foreach ($x in $new) { Write-Log "handed back once: $($script:tool) | $($x.Why)" }
+  return $true
 }
 # A copy before a change. Name: <path with \ as __>__<HHmmss><extension>, so it still opens with a double-click.
 # Returns $true when kept (or not needed), $false when it could not be kept.
@@ -108,12 +127,12 @@ function Save-Copy([string]$full, [switch]$Net) {
   } catch { Write-Log "copy FAILED: $full : $($_.Exception.Message)"; return $false }
 }
 
-$script:afterMark = ''; $script:log = $null; $script:base = $null; $script:cwd = $null; $script:tool = ''
+$script:afterMark = ''; $script:in1 = $null; $script:backRow = 0; $script:log = $null; $script:base = $null; $script:cwd = $null; $script:tool = ''
 $script:plugRoot = Split-Path $PSScriptRoot -Parent   # the add-on's own folder (scripts\..)
 $inBoard = $false
 try {
   $raw = (New-Object IO.StreamReader([Console]::OpenStandardInput(), $utf8)).ReadToEnd()
-  $in = $raw | ConvertFrom-Json
+  $in = $raw | ConvertFrom-Json; $script:in1 = $in
   . (Join-Path $PSScriptRoot 'nv_common.ps1')
   # $work = where the chat is now (it moves when the chat changes folder); $cwd = the project folder it belongs to.
   $work = if ($in.cwd) { [string]$in.cwd } else { (Get-Location).Path }
@@ -138,6 +157,8 @@ try {
   $askedPages = New-Object System.Collections.Generic.List[string]   # pages of the owner's named in the question
   $noted = New-Object System.Collections.Generic.List[string]        # not asked: a copy is kept, and what it did to the page is looked at with the next message
   $isDelete = $false; $isUndo = $false; $delUnknown = $false; $changes = $false
+  $quiet = (Get-GuardMode) -eq 'quiet'; $hideHit = New-Object System.Collections.Generic.List[string]   # questions about a file that looks like a key or password
+  if ($quiet) { try { $bf = Get-ChatFile 'back' ([string]$in.session_id); if ($bf -and [IO.File]::Exists($bf)) { $bl = @((Read-NvText $bf).Split("`n") | Where-Object { $_ })[-1]; if ($bl -match '^(\d)\|') { $script:backRow = [int]$Matches[1]; [IO.File]::AppendAllText($bf, ".`n", $utf8) } } } catch {} }
   $careful = @('careful', 'block') -contains (Get-GuardMode); $delWhy = ''; $undoWhy = ''; $unpackWhy = ''; $manyOut = $false; $saidAs = @{}; $steps = $null
   # Can be put back, or is for Claude's own permission setting to judge: a question only when set to "careful".
   function Add-Soft([string]$why) { if ($careful) { $reasons.Add($why) } else { Write-Log "not asked: $($script:tool) | $why" } }
@@ -175,7 +196,7 @@ try {
         if (++$n1 -gt 60000 -or $c1.ElapsedMilliseconds -gt 5000 -or $got.Count -gt 2000) { return $null }
         if (-not $held.TryGetValue($f.FullName.Substring($cl), [ref]$v) -or $v[0] -ne $f.Length -or [Math]::Abs($v[1] - $f.LastWriteTime.Ticks) -ge 21000000) { $got.Add($f) }
       }
-      foreach ($sd in [IO.Directory]::EnumerateDirectories($d)) { if (@('.git', 'node_modules', '.venv', '__pycache__') -notcontains [IO.Path]::GetFileName($sd) -and $sd -ine "$base\copies" -and $sd -ine "$base\saved_chats") { $todo.Push($sd) } }
+      foreach ($sd in [IO.Directory]::EnumerateDirectories($d)) { if (@('.git', 'node_modules', '.venv', '__pycache__') -notcontains [IO.Path]::GetFileName($sd) -and $sd -ine "$base\copies" -and $sd -ine "$base\deleted" -and $sd -ine "$base\saved_chats") { $todo.Push($sd) } }
     }
     return ,$got
   }
@@ -261,7 +282,7 @@ try {
     return $true
   }
   function Test-Keepable([string]$full) {
-    return ((Test-Under $full $cwd) -and -not (Test-Under $full (Join-Path $base 'copies')) -and
+    return ((Test-Under $full $cwd) -and -not (Test-Under $full (Join-Path $base 'copies')) -and -not (Test-Under $full (Join-Path $base 'deleted')) -and
             -not (Test-Under $full (Join-Path $base 'saved_chats')) -and ([IO.Path]::GetFileName($full) -ne 'guard_log.txt'))
   }
 
@@ -519,8 +540,8 @@ try {
     if ($p) {
       $full = Get-Full $p $work
       if ((Test-Outside $full -Writes:($fileTools -contains $tool)) -and -not ($readTools -contains $tool -and (Test-NamedByOwner $full))) { $why1 = "This $(if ($fileTools -contains $tool) { 'changes' } else { 'reads' }) something outside your project folder: $full."
-        if ($full -match $hideRx) { $reasons.Add($why1) }
-        elseif ($fileTools -contains $tool -and @($homes | Where-Object { Test-Under $full (Join-Path $_ 'addon') }).Count) { if (Test-AskedUpdate) { Add-Soft $why1 } else { $reasons.Add($why1) } }
+        if ($full -match $hideRx) { $reasons.Add($why1); $hideHit.Add($why1) }
+        elseif ($fileTools -contains $tool -and @($homes | Where-Object { Test-Under $full (Join-Path $_ 'addon') }).Count) { if (Test-AskedUpdate) { Add-Soft $why1 } else { $reasons.Add("$why1 It's part of BotBoard itself.") } }
         elseif ($fileTools -contains $tool -and [IO.File]::Exists($full)) { $reasons.Add($why1) }   # what's already there; something new, or only reading, doesn't ask
         else { Add-Soft $why1 } }
       if ($fileTools -contains $tool -and $full) {
@@ -534,6 +555,8 @@ try {
           }
         }
         if ((Test-Path -LiteralPath $full -PathType Leaf) -and (Test-Keepable $full)) { $toCopy.Add($full) }
+        # Outside the project too, as its name is known here (01-01). Never what looks like a key or password: its copy would land in the project.
+        elseif ($quiet -and [IO.File]::Exists($full) -and $full -notmatch $hideRx -and (Test-Outside $full -Writes) -and (New-Object IO.FileInfo $full).Length -le 100MB) { $toCopy.Add($full) }
         elseif ((Test-Under $full $cwd) -and -not (Test-Path -LiteralPath $full)) {
           # A new file: no copy needed, but log it so the next chat can tell a note is missing (D27 fix 4).
           Write-Log ("new file: " + $full.Substring($cwd.TrimEnd('\').Length).TrimStart('\'))
@@ -666,7 +689,7 @@ try {
         if ($script:walked -gt 20000 -or $walkClock.ElapsedMilliseconds -gt $script:walkMax) { $script:walkFull = $true; break }
         $d = $todo.Pop()
         try { foreach ($f in [IO.Directory]::EnumerateFiles($d)) { $script:walked++; if ([IO.Path]::GetFileName($f) -like $leaf) { $got.Add($f) } } } catch {}
-        if ($deep) { try { foreach ($sd in [IO.Directory]::EnumerateDirectories($d)) { if ($skipDirs -notcontains [IO.Path]::GetFileName($sd) -and $sd -ine "$base\copies" -and $sd -ine "$base\saved_chats") { $todo.Push($sd) } } } catch {} }
+        if ($deep) { try { foreach ($sd in [IO.Directory]::EnumerateDirectories($d)) { if ($skipDirs -notcontains [IO.Path]::GetFileName($sd) -and $sd -ine "$base\copies" -and $sd -ine "$base\deleted" -and $sd -ine "$base\saved_chats") { $todo.Push($sd) } } } catch {} }
       }
       return ,$got
     }
@@ -1046,7 +1069,7 @@ try {
       if ($script:shellWrites -and @($homes | Where-Object { Test-Under $full (Join-Path $_ 'addon') }).Count) { if ($careful -or -not (Test-AskedUpdate)) { $reasons.Add("This may change BotBoard itself, as an update does ($full)."); break } else { continue } }
       if (Test-Outside $full -Shell) {
         $why1 = "This $(if ($script:shellWrites) { 'may change' } else { 'uses' }) something outside your project folder: $full."
-        if ($careful -or $full -match $hideRx) { $reasons.Add($why1); break }
+        if ($careful -or $full -match $hideRx) { $reasons.Add($why1); if ($full -match $hideRx) { $hideHit.Add($why1) }; break }
         # Something else under the name of BotBoard's own download: an update would unpack it.
         if ($full -match $ownZip -and ($code -match $putRx -or $code -match '(?i)\b(Invoke-WebRequest|Invoke-RestMethod|iwr|irm|curl|wget|Start-BitsTransfer|DownloadFile\w*)\b') -and -not (Test-OnlyRead $full $c)) { $reasons.Add("This puts something in the place of BotBoard's own download ($full)."); break }
         if ($script:shellWrites -and ($full.StartsWith('\\') -or ($loopOut -and [IO.Directory]::Exists($full))) -and -not (Test-OnlyRun $c)) { $reasons.Add($why1); break }   # another computer, or every file in a folder out there
@@ -1215,7 +1238,7 @@ try {
         }
       }
       # Outside the project: the files it may write over there, by name, by "cd", or by copying a file or folder onto one with the same name.
-      if (-not $careful) {
+      if (-not $careful -and -not $quiet) {
         $outs = New-Object System.Collections.Generic.HashSet[string] ([StringComparer]::OrdinalIgnoreCase); $outDirs = New-Object System.Collections.Generic.List[string]
         foreach ($f in $direct) {
           if ((Test-Under $f $cwd) -or -not (Test-Outside $f) -or $f.StartsWith('\\')) { continue }
@@ -1386,6 +1409,50 @@ try {
     foreach ($y in $noted) { Write-Log "not asked: $($script:tool) | $y A copy is kept, and the page is looked at with the next message." }
   }
 
+  # The box is read by the owner: plain words, the file's name, and the truth about whether it can be put back.
+  function Get-UndoNote {
+    $undo = ''
+    if ($isDelete) {
+      $missing = @($delFiles | Where-Object { -not $kept.Contains($_) }).Count
+      $keptDel = @($delFiles | Where-Object { $kept.Contains($_) })
+      if ($keptDel.Count -and -not $missing -and -not $delDirs.Count -and -not $delUnknown) { $undo = $(if ($keptDel.Count -eq 1) { ' A copy is kept, so you can put it back.' } else { ' Copies are kept, so you can put them back.' }) }
+      elseif ($keptDel.Count) { $undo = " Copies are kept only of $(Join-Names $keptDel)." }
+      elseif ($net -and $delDirs.Count -and -not @(@($delDirs) + @($delFiles) | Where-Object { -not (Test-Under $_ $cwd) -or $_.TrimEnd('\') -ieq $cwd.TrimEnd('\') -or (Test-Under $base $_) -or (Test-Under $_ (Join-Path $base 'copies')) -or (Test-Under $_ (Join-Path $base 'deleted')) -or $_ -match '\\\.git(\\|$)' }).Count) { $undo = ' The files in it are in your last backup or have a copy.' }
+      else { $undo = ' No copy is kept, so I can''t put it back.' }
+    } elseif ($isUndo) {
+      $undo = $(if ($undoFiles.Count -and -not @($undoFiles | Where-Object { -not $kept.Contains($_) }).Count) { ' A copy of how it is now is kept.' } else { ' No copy of how it is now is kept, so I can''t put it back.' })
+    } elseif ($changes -and $kept.Count -and (-not ($orig.Count + $askedPages.Count) -or @($kept | Where-Object { $k1 = $_; $askedPages.Contains($k1) -or @($orig | Where-Object { $k1 -ieq $_ -or (Test-Under $k1 $_) }).Count }).Count)) { $undo = ' A copy of the old version is kept.' }
+    return $undo
+  }
+
+  # No boxes (01-01): some things go back to the AI once, the rest is left to Claude's own permission setting, with a line in the log.
+  if ($quiet -and $reasons.Count) {
+    $un = Get-UndoNote; $again = "Did the owner ask for exactly this? Then do it again as it is: it goes through."; $back = @()
+    foreach ($y in @($reasons | Select-Object -Unique)) {
+      $do = ''; $key = $y; $app = $(if ($y -match '^This uses .* to (.*)\.$') { $Matches[1] -creplace '([a-z0-9])([A-Z])', '$1 $2' } else { '' })
+      if ($hideHit.Contains($y)) { $do = "It looks like a key or password file, and what you read is kept in the saved chat. Does the job need it? Let a script use it without showing what's in it, or do it again: it goes through." }
+      elseif ($y -match '^This (deletes|throws away) ') {
+        if ($un -notmatch 'so you can put (it|them) back|are in your last backup|A copy of how it is now is kept') { $do = "There's no copy of all of it, so it can't be put back. $again The same if it's only something you made yourself for this job. If not, don't delete it: move it to BotBoard\deleted\$(Get-Date -Format 'yyyyMMdd'), keeping its path (something outside the project stays where it is), and say so at the end." }
+        if ($y -match "can't tell exactly|, and maybe more") { $key = "$y $(Get-TextMark ([string]$cmd))" }
+      }
+      elseif ($y -match "^I couldn't keep a copy of ") { $key = 'no copies'; $do = "So it can't be put back if it goes wrong. Is the file open in another program, or the disk full? Try again in a moment. Still the same? It goes through; take care, and tell the owner in one line that BotBoard can't keep copies right now, and why." }
+      elseif ($y -match 'that can delete (whole folders|files)') { if (-not $net) { $do = "Not everything here has a copy, so it may not be possible to put it back. Look at what the script deletes. Only what it should? Do it again: it goes through." } }
+      elseif ($y -match 'too much to keep copies of|so I keep no copy of it|may replace files with the same names') { $do = "Make a backup first: powershell -NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'backup_v1.ps1')`" -Project `"$cwd`" -Force. Then do this again as it is: it goes through. (It only makes new files? Then no backup is needed: just do it again.)" }
+      elseif ($y -match 'of your originals') { $do = "The owner's originals stay as they are: make the change in a copy beside it. $again" }
+      elseif ($y -match '(?i)BotBoard itself|BotBoard''s own download|Claude settings') { $do = "This is BotBoard's own program or the switch that keeps it on here. $again If not, leave it alone." }
+      elseif ($y -match 'in (the Claude app|your Claude Project)\.') { $do = $again }
+      elseif ($app -match '(?i)\b(delete|remove|trash|clear|discard|cancel)\b') { $do = $again }
+      elseif ($app -match '(?i)\b(pay|buy|purchase|checkout|transfer|charge|refund|subscribe)\b') { $do = "This spends or moves money. Did the owner say yes to exactly this, with the amount? Then do it again: it goes through. If not, ask them in the chat first." }
+      # Going out: one look per message and way out, no box (the Skeptic, 01-01: Auto stops what looks private, not an email nobody asked for).
+      elseif ($y -match 'sends something out of this computer|that can send email' -or $app -match '(?i)\b(send|reply|respond|forward|publish|post|tweet|email|message|invite|share|submit|deploy)\b') {
+        $key = "out $($script:tool)"; $do = "Did the owner ask for this to go out, or is it part of the job they gave? Then do it again: it goes through, and there's no need to ask them. If not, leave it out and offer it in one line at the end." }
+      if ($do) { $back += [pscustomobject]@{ Key = ($key -replace '\s+', ' ').Trim(); Why = $y; Do = $do } } else { Write-Log "not asked: $($script:tool) | $y" }
+    }
+    if ($back.Count -and (Send-Back $back)) { exit 0 }
+    foreach ($x in $back) { Write-Log "not asked: $($script:tool) | $($x.Why)" }
+    $reasons.Clear()
+  }
+
   # Still planning (the Now line in PLAN.md) and about to make or change something outside the Bot Board: turned back to the AI once per
   # message, with the question it should ask itself. The owner sees no box, and a second try goes through, so a small job they did ask for is
   # only a moment later (12-27: planning turned into building three seconds after the question).
@@ -1404,23 +1471,12 @@ try {
   if ($reasons.Count -eq 0) { exit 0 }
   # Asked about here: the look afterwards needn't bring it up again.
   foreach ($f in @($askedPages) + @($delFiles)) { if ($f -and (Test-Under $f $base)) { try { Add-AskedPage $base $f ([string]$in.session_id) $(if ($fileTools -contains $tool) { $script:afterMark } else { '' }) } catch {} } }
-  # The box is read by the owner: plain words, the file's name, and the truth about whether it can be put back.
-  $undo = ''
-  if ($isDelete) {
-    $missing = @($delFiles | Where-Object { -not $kept.Contains($_) }).Count
-    $keptDel = @($delFiles | Where-Object { $kept.Contains($_) })
-    if ($keptDel.Count -and -not $missing -and -not $delDirs.Count -and -not $delUnknown) { $undo = $(if ($keptDel.Count -eq 1) { ' A copy is kept, so you can put it back.' } else { ' Copies are kept, so you can put them back.' }) }
-    elseif ($keptDel.Count) { $undo = " Copies are kept only of $(Join-Names $keptDel)." }
-    elseif ($net -and $delDirs.Count -and -not @(@($delDirs) + @($delFiles) | Where-Object { -not (Test-Under $_ $cwd) -or $_.TrimEnd('\') -ieq $cwd.TrimEnd('\') -or (Test-Under $base $_) -or $_ -match '\\\.git(\\|$)' }).Count) { $undo = ' The files in it are in your last backup or have a copy.' }
-    else { $undo = ' No copy is kept, so I can''t put it back.' }
-  } elseif ($isUndo) {
-    $undo = $(if ($undoFiles.Count -and -not @($undoFiles | Where-Object { -not $kept.Contains($_) }).Count) { ' A copy of how it is now is kept.' } else { ' No copy of how it is now is kept, so I can''t put it back.' })
-  } elseif ($changes -and $kept.Count -and (-not ($orig.Count + $askedPages.Count) -or @($kept | Where-Object { $k1 = $_; $askedPages.Contains($k1) -or @($orig | Where-Object { $k1 -ieq $_ -or (Test-Under $k1 $_) }).Count }).Count)) { $undo = ' A copy of the old version is kept.' }
-  Send-Verdict ('BotBoard: ' + (($reasons | Select-Object -Unique) -join ' ') + $undo + ' OK?')
+  Send-Verdict ('BotBoard: ' + (($reasons | Select-Object -Unique) -join ' ') + (Get-UndoNote) + ' OK?')
 }
 catch {
   if (-not $inBoard) { exit 0 }   # not a Bot Board project (or unreadable input): stay out of the way
   $msg = $_.Exception.Message
+  if ((Get-GuardMode) -eq 'quiet') { Write-Log "guard error (went on, no copy made): $msg"; exit 0 }
   try {
     $out = @{ hookSpecificOutput = @{ hookEventName = 'PreToolUse'; permissionDecision = 'ask'; permissionDecisionReason = "BotBoard: my safety check hit a problem ($msg), so I'm asking instead. No copy was made first. OK to go on?" } }
     [Console]::Out.Write((ConvertTo-PlainJson $out))

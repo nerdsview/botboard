@@ -115,7 +115,7 @@ Only after the questions above are answered or skipped: what they say goes into 
 2. **A project already under way:** from what they confirmed in section 2, and the rest of the folder (and any old chats they point
    you to; never import everything, and nothing they said to ignore), write in: decisions, open work, project words, materials (in
    `SOURCES.md`; mark as "original, never edit" only what they were given or can't make again, like photos, scans, letters or interviews.
-   Plans, lists and drafts they keep working on are not originals: marking them would make every edit ask first). **Only what they confirm becomes a decision** in `DECISIONS.md`, with their reply
+   Plans, lists and drafts they keep working on are not originals: marking them would get in the way of every edit). **Only what they confirm becomes a decision** in `DECISIONS.md`, with their reply
    as the owner's words (`Owner: "Yes, that's right" (confirming: <the decision>)`). A dropped idea they confirmed goes in `RULED_OUT.md`,
    with the reason. Anything they didn't confirm goes in `PLAN.md` under **Later** as "To confirm: <the decision as read from <file>>",
    never in `DECISIONS.md`. Don't ask again now.
@@ -151,9 +151,10 @@ line comes from it. Delete nothing; keep `setup_progress.md`.
 > **What it's for:** <purpose>
 > **Where things are:** your work stays in <folder>, with its Bot Board inside it, and two small pages (`AGENTS.md`, `CLAUDE.md`) that tell
 > any AI to use it. A backup is made each day you use it, in <backup folder>.
-> **I keep a copy and carry on.** I only ask before I send, share or spend, delete something I can't put back, or change your originals. That
-> check covers files, commands and connected apps, not clicks in a web browser.
-> **Claude itself asks a lot?** Click the mode name under the message box and choose **Auto**: Claude then checks risky steps by itself. Your choice.
+> **I keep a copy and carry on.** BotBoard never stops you with a permission box. I ask in the chat before I spend, sign up, send or share something you
+> didn't ask for, delete something for good that has no copy, or change your originals.
+> **One click saves you many:** click the mode name under the message box and choose **Auto**. Claude then checks risky steps by itself instead of asking
+> you, and the app remembers it for this folder. Your choice.
 > **Private:** saved chats keep everything a chat reads, passwords too. Take care who you share the folder with.
 > **My guesses, not confirmed:** <up to three, or leave this line out>
 > **Other AIs:** ChatGPT and Gemini can work on this too. Say "How do I add ChatGPT?" when you want that.

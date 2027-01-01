@@ -2,7 +2,7 @@
 
 **A Bot Board for your project that every AI chat works from.** It keeps your decisions, the ideas you dropped, lessons,
 notes between chats and every chat itself, so a new chat picks up where the last one stopped. It keeps a copy
-before it changes a file, and asks before what it sees can't be undone, like deleting a folder or sending something.
+before files change, and doesn't stop you with permission boxes of its own.
 
 It's free, and made for people who aren't programmers.
 
@@ -49,8 +49,8 @@ download page. Your chats still go to Claude to be answered, the same as without
 chat keeps everything that chat read, passwords too, so take care when you share or sync a project folder. If you use Git, BotBoard
 leaves the saved chats out.
 
-**Its limits:** the safety check knows the common ways to delete or send, not every possible one, and it doesn't watch
-clicks or typing in a web browser.
+**Its limits:** BotBoard knows the common ways to change or delete files, not every possible one. It doesn't copy files outside your
+project, and it doesn't watch a web browser. What Claude may do is decided by Claude's own permission setting, which is yours to choose.
 
 ## Good things to say
 
